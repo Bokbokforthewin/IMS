@@ -11,21 +11,25 @@ import {
 
 function DetailItem({ label, children, mono = false, spanFull = false }) {
   const hasValue = children !== null && children !== undefined && children !== '';
+  const stringTitle =
+    typeof children === 'string' || typeof children === 'number'
+      ? String(children)
+      : undefined;
 
   return (
     <div
-      className={`flex items-baseline justify-between gap-2 border-b border-border py-1 leading-tight ${
-        spanFull ? 'col-span-2' : ''
+      className={`flex min-w-0 items-baseline justify-between gap-2 border-b border-border py-1 leading-tight ${
+        spanFull ? 'sm:col-span-2' : ''
       }`}
     >
       <dt className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
       <dd
-        className={`truncate text-right text-xs text-foreground ${
+        className={`min-w-0 flex-1 truncate text-right text-xs text-foreground ${
           mono ? 'font-mono tabular-nums' : ''
         }`}
-        title={hasValue && typeof children === 'string' ? children : undefined}
+        title={hasValue ? stringTitle : undefined}
       >
         {hasValue ? children : <span className="text-muted-foreground">N/A</span>}
       </dd>
@@ -60,13 +64,13 @@ export default function AccountabilityDetailsModal({ open, onClose, details, onP
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl gap-1 overflow-visible rounded-xl border-border bg-card p-3 text-foreground shadow-lg sm:p-4">
-        <DialogHeader className="space-y-0.5 border-b border-border pb-2 pr-6 text-left">
-          <DialogTitle className="flex items-center gap-1.5 truncate text-sm font-semibold text-foreground sm:text-base">
+      <DialogContent className="flex max-h-[88vh] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl border-border bg-card p-3 text-foreground shadow-lg sm:p-4">
+        <DialogHeader className="min-w-0 space-y-0.5 border-b border-border pb-2 pr-6 text-left">
+          <DialogTitle className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground sm:text-base">
             <FileText className="h-4 w-4 shrink-0 text-foreground" />
-            <span className="truncate">{itemName}</span>
+            <span className="min-w-0 truncate">{itemName}</span>
           </DialogTitle>
-          <DialogDescription className="truncate text-[11px] leading-tight text-muted-foreground">
+          <DialogDescription className="min-w-0 truncate text-[11px] leading-tight text-muted-foreground">
             <span className="font-mono">{receipt.document_number}</span>
             {' · '}
             <span>{receipt.receipt_type}</span>
@@ -75,7 +79,7 @@ export default function AccountabilityDetailsModal({ open, onClose, details, onP
           </DialogDescription>
         </DialogHeader>
 
-        <dl className="gap-x-3">
+        <dl className="grid min-w-0 grid-cols-1 gap-x-4 sm:grid-cols-2">
           <DetailItem label="Prop. No." mono>
             {asset.property_number}
           </DetailItem>
@@ -114,10 +118,10 @@ export default function AccountabilityDetailsModal({ open, onClose, details, onP
               size="sm"
               variant="outline"
               className="h-7 gap-1.5 border-border bg-card px-2.5 text-xs text-foreground hover:bg-muted focus-visible:ring-ring"
-              onClick={() => onPrintTag(asset.id)}
+              onClick={() => onPrintTag?.(asset.id)}
             >
               <Download className="h-3 w-3" />
-              Print asset tag
+              Print Property Sticker
             </Button>
           </div>
         )}

@@ -22,14 +22,9 @@ export default function TransferReturnPage({
       <div>
         <h2 className="text-xl font-bold tracking-tight">
           {activeTab === 'transfer-return-form'
-            ? 'Equipment Return & Property Transfer'
-            : 'Transfer & Return History Logs'}
+            ? 'Equipment Return & Transfer'
+            : 'Transfer & Return Logs'}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {activeTab === 'transfer-return-form'
-            ? 'Process equipment returns to warehouse stock or issue Property Transfer Reports (PTR) between employees.'
-            : 'Track and review historical logs of asset transfers, reassignment records, and equipment returns.'}
-        </p>
       </div>
 
       {/* Sub-view: Transfer or Return Form */}

@@ -24,18 +24,11 @@ export default function QuickReceivePage({
       <div>
         <h2 className="text-xl font-bold tracking-tight">
           {activeTab === 'quick-receive-categories'
-            ? 'Quick Category Management'
+            ? 'Category Management'
             : activeTab === 'quick-receive-history'
-            ? 'Quick Receive Logs & History'
-            : 'Quick Encode & Receive'}
+            ? 'Item Records'
+            : 'Inbound Items'}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {activeTab === 'quick-receive-categories'
-            ? 'Create and maintain item classification groups on the fly.'
-            : activeTab === 'quick-receive-history'
-            ? 'Review past rapid stock entries, quick encodings, and audit receipts.'
-            : 'Rapidly register new inventory items and process immediate stock arrivals in one step.'}
-        </p>
       </div>
 
       {/* 1. Category Form & List */}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AccountabilityReceipt;
 use App\Models\AssetTransfer;
 use App\Models\SerializedAsset;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -118,22 +119,55 @@ class AssetTransferController extends Controller
                         'current_holder_id' => $validated['transfered_to'],
                     ]);
 
-                    $unitCost = (float) ($asset->unit_cost ?? $asset->item?->unit_cost ?? 0);
-                    $receiptType = $unitCost >= 50000 ? 'PAR' : 'ICS';
-                    $receiptDocNumber = sprintf(
-                        '%s-%s-%s',
-                        $receiptType,
-                        now()->format('Ymd'),
-                        strtoupper(Str::random(6))
-                    );
+                    $rawCost = $asset->unit_cost ?? $asset->item?->unit_cost ?? 0;
+                    $cleanCost = (float) preg_replace('/[^0-9.]/', '', (string) $rawCost);
+                    $receiptType = $cleanCost >= 50000 ? 'PAR' : 'ICS';
+
+                    $recipientUserId = $validated['transfered_to'] ?? $validated['user_id'];
+                    $recipient = User::find($recipientUserId);
+                    $rawUnitName = trim($recipient?->unit ?? 'OFFICE');
+
+                    $unitName = strtoupper(preg_replace('/[^A-Za-z0-9-_]/', '', $rawUnitName));
+                    if (empty($unitName)) {
+                        $unitName = 'OFFICE';
+                    }
+
+                    $year = now()->parse($validated['transfer_date'])->format('Y');
+
+                    $existingReceipts = AccountabilityReceipt::where('document_number', 'like', "{$unitName}-{$year}-%")
+                        ->lockForUpdate()
+                        ->get()
+                        ->pluck('document_number');
+
+                    $maxSeq = 0;
+                    foreach ($existingReceipts as $docNum) {
+                        $parts = explode('-', $docNum);
+                        $seq = intval(end($parts));
+                        if ($seq > $maxSeq) {
+                            $maxSeq = $seq;
+                        }
+                    }
+
+                    $nextSeq = $maxSeq + 1;
+                    do {
+                        $receiptDocNumber = sprintf('%s-%s-%04d', $unitName, $year, $nextSeq);
+                        $exists = AccountabilityReceipt::where('document_number', $receiptDocNumber)->exists();
+                        if ($exists) {
+                            $nextSeq++;
+                        }
+                    } while ($exists);
+
+                    $resolvedMrId = method_exists($recipient, 'findUnitHead')
+                        ? ($recipient?->findUnitHead()?->id ?? $chosenMrId)
+                        : $chosenMrId;
 
                     $createdReceipt = AccountabilityReceipt::create([
-                        'document_number'   => $receiptDocNumber,
                         'receipt_type'      => $receiptType,
-                        'user_id'           => $validated['transfered_to'], // End user receiving the asset
-                        'issued_by_id'      => $chosenMrId,                 // Same as chosen MR
-                        'received_by_mr_id' => $chosenMrId,                 // Chosen MR
-                        'received_mr_by_id' => $chosenMrId,                 // Chosen MR alias if used
+                        'document_number'   => $receiptDocNumber,
+                        'user_id'           => $recipientUserId,
+                        'issued_by_id'      => $chosenMrId,
+                        'received_by_mr_id' => $resolvedMrId,
+                        'received_mr_by_id' => $resolvedMrId,
                         'date_issued'       => $validated['transfer_date'],
                         'remarks'           => $validated['remarks'] ?? $validated['description'],
                     ]);
@@ -141,9 +175,9 @@ class AssetTransferController extends Controller
                     $createdReceipt->lines()->create([
                         'serialized_asset_id' => $asset->id,
                         'item_id'             => $asset->item_id,
-                        'user_id'             => $validated['transfered_to'],
+                        'user_id'             => $recipientUserId,
                         'quantity'            => 1,
-                        'unit_cost'           => $unitCost,
+                        'unit_cost'           => $cleanCost,
                         'accessories_notes'   => $validated['remarks'] ?? null,
                     ]);
                 }
@@ -152,7 +186,13 @@ class AssetTransferController extends Controller
                     'message' => 'Asset transfer processed successfully.',
                     'data'    => [
                         'transfer' => $transfer->load(['serializedAsset.item.category', 'transferredFrom', 'transferredTo']),
-                        'receipt'  => $createdReceipt?->load(['lines.serializedAsset.item', 'user']),
+                        'receipt'  => $createdReceipt?->load([
+                            'lines.serializedAsset.item',
+                            'lines.serializedAsset.currentHolder',
+                            'user',
+                            'issuedBy',
+                            'receivedMrBy',
+                        ]),
                     ],
                 ], 201);
             });

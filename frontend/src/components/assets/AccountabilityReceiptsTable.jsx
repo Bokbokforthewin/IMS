@@ -182,7 +182,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
 
   const fetchUsers = useCallback(async () => {
     try {
-      const response = await api.get('/v1/users').catch(() => null);
+      const response = await api.get('/v1/users/options').catch(() => null);
       const raw = response?.data;
       const list = Array.isArray(raw) ? raw : raw?.data || [];
       setUsers(list);
@@ -370,18 +370,18 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
   const isPrintingSelected = Boolean(loadingMap.selected_stickers);
 
   return (
-    <Card className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
+    <Card className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <FileText className="h-4 w-4 text-primary shrink-0" />
-          <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+          <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground truncate">
             Issued Accountability Receipts ({filteredBundles.length})
           </h3>
         </div>
 
         {/* Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
           {selectedStickerAssetIds.size > 0 && (
             <>
               <Button
@@ -389,7 +389,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                 size="sm"
                 disabled={isPrintingSelected}
                 onClick={handlePrintSelectedStickers}
-                className="h-9 text-xs gap-1.5"
+                className="h-9 text-xs gap-1.5 shrink-0"
               >
                 {isPrintingSelected ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -407,7 +407,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                 size="sm"
                 variant="ghost"
                 onClick={() => setSelectedStickerAssetIds(new Set())}
-                className="h-9 text-xs text-muted-foreground"
+                className="h-9 text-xs text-muted-foreground shrink-0"
               >
                 Clear
               </Button>
@@ -418,7 +418,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
             <Button
               size="sm"
               variant={showOnlyMatchingItems ? 'default' : 'outline'}
-              className="h-9 text-xs gap-1.5"
+              className="h-9 text-xs gap-1.5 shrink-0"
               onClick={() => setShowOnlyMatchingItems((prev) => !prev)}
             >
               <Filter className="w-3.5 h-3.5" />
@@ -426,53 +426,60 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
             </Button>
           )}
 
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-72 min-w-0">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               type="search"
               placeholder="Search item, PPE #, receiver, doc #, SN..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 h-9 text-xs"
+              className="pl-8 h-9 text-xs w-full"
             />
           </div>
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 min-w-0">
         {filteredBundles.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground border border-dashed border-border rounded-lg bg-muted/20">
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-muted-foreground border border-dashed border-border rounded-lg bg-muted/20 px-4">
             <PackageOpen className="h-8 w-8 text-muted-foreground/50" />
-            <p>
+            <p className="break-words max-w-full">
               {searchQuery
                 ? `No accountability receipts matching "${searchQuery}"`
                 : 'No accountability receipts generated yet.'}
             </p>
           </div>
         ) : (
-          <div className="space-y-4 sm:space-y-5">
+          <div className="space-y-4 sm:space-y-5 min-w-0">
             {paginatedBundles.map((bundle) => {
               const isBulkTagLoading = loadingMap[`bulk_tags_${bundle.key}`];
+              const receiverLabel = formatUserLabel(bundle.user, 'Unassigned Primary Receiver');
 
               return (
                 <div
                   key={bundle.key}
-                  className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden transition-all"
+                  className="w-full min-w-0 rounded-xl border border-border bg-card shadow-2xs overflow-hidden transition-all"
                 >
                   {/* TOP MAIN HEADER */}
-                  <div className="bg-muted/40 p-3 sm:p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <div className="bg-muted/40 p-3 sm:p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                         <User className="h-4 w-4 text-primary shrink-0" />
-                        <span className="font-semibold text-sm text-foreground truncate">
-                          {formatUserLabel(bundle.user, 'Unassigned Primary Receiver')}
+                        <span
+                          className="font-semibold text-sm text-foreground truncate min-w-0"
+                          title={receiverLabel}
+                        >
+                          {receiverLabel}
                         </span>
                         <span className="text-xs text-muted-foreground font-normal shrink-0">
                           ({bundle.date_issued})
                         </span>
                       </div>
                       {bundle.remarks && (
-                        <p className="text-xs text-muted-foreground mt-1 truncate">
+                        <p
+                          className="text-xs text-muted-foreground mt-1 truncate"
+                          title={`Remarks: ${bundle.remarks}`}
+                        >
                           Remarks: {bundle.remarks}
                         </p>
                       )}
@@ -500,7 +507,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                   </div>
 
                   {/* SUB-CARDS CONTAINER */}
-                  <div className="p-2 sm:p-4 space-y-3 bg-muted/10">
+                  <div className="p-2 sm:p-4 space-y-3 bg-muted/10 min-w-0">
                     {bundle.receipts.map((rcpt) => {
                       const receiptLines = rcpt.lines || [];
                       let groupedLines = groupLines(receiptLines);
@@ -521,17 +528,20 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                       return (
                         <div
                           key={rcpt.id}
-                          className="rounded-lg border border-border bg-muted/90 shadow-2xs overflow-hidden"
+                          className="w-full min-w-0 rounded-lg border border-border bg-muted/90 shadow-2xs overflow-hidden"
                         >
-                          <div className="bg-muted/70 px-3 py-2.5 border-b border-border flex items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                          <div className="bg-muted/70 px-3 py-2.5 border-b border-border flex items-center justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                               <FileSpreadsheet className="w-4 h-4 text-success-text shrink-0" />
-                              <span className="font-semibold text-xs sm:text-sm text-foreground truncate">
+                              <span
+                                className="font-semibold text-xs sm:text-sm text-foreground truncate min-w-0"
+                                title={rcpt.document_number}
+                              >
                                 {rcpt.document_number}
                               </span>
                               <Badge
                                 variant="secondary"
-                                className="px-1.5 py-0 text-[10px] border border-border"
+                                className="px-1.5 py-0 text-[10px] border border-border shrink-0"
                               >
                                 {rcpt.receipt_type}
                               </Badge>
@@ -574,7 +584,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                   }}
                                 >
                                   <Pencil className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                  <span>Edit MR</span>
+                                  <span>Edit</span>
                                 </button>
 
                                 <div
@@ -599,19 +609,21 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                     <Download className="h-3.5 w-3.5 shrink-0" />
                                   )}
                                   <span>
-                                    {isExcelLoading ? 'Generating...' : 'Download Sheet'}
+                                    {isExcelLoading ? 'Generating...' : 'Download ICS/PAR'}
                                   </span>
                                 </button>
                               </PopoverContent>
                             </Popover>
                           </div>
 
-                          {/* Mobile Layout (Card Based Details) */}
-                          <div className="block md:hidden divide-y divide-border/60">
+                          {/* Mobile Layout (Card Based Details with Bounded Widths) */}
+                          <div className="block md:hidden divide-y divide-border/60 min-w-0">
                             {groupedLines.map(({ primary, children }) => {
                               const isPrimaryMatched = isLineMatched(primary, cleanQuery);
                               const primaryItemName =
                                 primary.item?.name || primary.serialized_asset?.item?.name || 'N/A';
+                              const primaryPropNo =
+                                primary.serialized_asset?.property_number || 'N/A';
                               const primaryAssetId = primary.serialized_asset?.id;
                               const primaryChecked =
                                 primaryAssetId &&
@@ -635,12 +647,12 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                       });
                                     }
                                   }}
-                                  className={`cursor-pointer p-3 space-y-2.5 transition-colors hover:bg-accent/50 ${
+                                  className={`w-full min-w-0 cursor-pointer p-3 space-y-2.5 transition-colors hover:bg-accent/50 ${
                                     isPrimaryMatched ? 'bg-primary/10' : 'bg-secondary/40'
                                   }`}
                                 >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="flex items-start gap-2 min-w-0">
+                                  <div className="flex items-start justify-between gap-2 min-w-0">
+                                    <div className="flex items-start gap-2 min-w-0 flex-1">
                                       {primaryAssetId && (
                                         <input
                                           type="checkbox"
@@ -653,41 +665,52 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                           className="mt-0.5 size-4 rounded border-input accent-primary shrink-0"
                                         />
                                       )}
-                                      <div className="space-y-1 min-w-0">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="font-semibold text-xs text-foreground">
+                                      <div className="space-y-1 min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          <span
+                                            className="font-semibold text-xs text-foreground truncate min-w-0 flex-1"
+                                            title={primaryItemName}
+                                          >
                                             {primaryItemName}
                                           </span>
                                           {isPrimaryMatched && (
                                             <Badge
                                               variant="outline"
-                                              className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30"
+                                              className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30 shrink-0"
                                             >
                                               Match
                                             </Badge>
                                           )}
                                         </div>
-                                        <div className="font-mono text-[11px] text-muted-foreground">
-                                          {primary.serialized_asset?.property_number || 'N/A'}
+                                        <div
+                                          className="font-mono text-[11px] text-muted-foreground truncate"
+                                          title={primaryPropNo}
+                                        >
+                                          {primaryPropNo}
                                         </div>
                                       </div>
                                     </div>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-border/40">
-                                    <div onClick={(event) => event.stopPropagation()}>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-border/40 min-w-0">
+                                    <div
+                                      className="min-w-0 max-w-full"
+                                      onClick={(event) => event.stopPropagation()}
+                                    >
                                       <AssetStatusCell line={primary} rcpt={rcpt} dist={dist} />
                                     </div>
                                   </div>
 
                                   {children.length > 0 && (
-                                    <div className="pl-3 mt-2 space-y-2 border-l-2 border-primary/20">
+                                    <div className="pl-3 mt-2 space-y-2 border-l-2 border-primary/20 min-w-0">
                                       {children.map((child) => {
                                         const isChildMatched = isLineMatched(child, cleanQuery);
                                         const childItemName =
                                           child.item?.name ||
                                           child.serialized_asset?.item?.name ||
                                           'N/A';
+                                        const childPropNo =
+                                          child.serialized_asset?.property_number || 'N/A';
                                         const childAssetId = child.serialized_asset?.id;
                                         const childChecked =
                                           childAssetId &&
@@ -717,7 +740,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                                 });
                                               }
                                             }}
-                                            className={`cursor-pointer p-2.5 rounded-md space-y-2 transition-colors hover:bg-accent/50 ${
+                                            className={`w-full min-w-0 cursor-pointer p-2.5 rounded-md space-y-2 transition-colors hover:bg-accent/50 ${
                                               isChildMatched ? 'bg-primary/10' : 'bg-muted/30'
                                             }`}
                                           >
@@ -734,10 +757,13 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                                   className="mt-0.5 size-4 rounded border-input accent-primary shrink-0"
                                                 />
                                               )}
-                                              <div className="space-y-1 min-w-0">
-                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                              <div className="space-y-1 min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 min-w-0">
                                                   <Paperclip className="h-3 w-3 text-primary/70 shrink-0" />
-                                                  <span className="font-semibold text-xs text-foreground">
+                                                  <span
+                                                    className="font-semibold text-xs text-foreground truncate min-w-0 flex-1"
+                                                    title={`${childItemName} (Attached)`}
+                                                  >
                                                     {childItemName}{' '}
                                                     <span className="text-[10px] font-normal text-muted-foreground">
                                                       (Attached)
@@ -746,20 +772,26 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                                   {isChildMatched && (
                                                     <Badge
                                                       variant="outline"
-                                                      className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30"
+                                                      className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30 shrink-0"
                                                     >
                                                       Match
                                                     </Badge>
                                                   )}
                                                 </div>
-                                                <div className="font-mono text-[11px] text-muted-foreground">
-                                                  {child.serialized_asset?.property_number || 'N/A'}
+                                                <div
+                                                  className="font-mono text-[11px] text-muted-foreground truncate"
+                                                  title={childPropNo}
+                                                >
+                                                  {childPropNo}
                                                 </div>
                                               </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-border/40">
-                                              <div onClick={(event) => event.stopPropagation()}>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-border/40 min-w-0">
+                                              <div
+                                                className="min-w-0 max-w-full"
+                                                onClick={(event) => event.stopPropagation()}
+                                              >
                                                 <AssetStatusCell line={child} rcpt={rcpt} dist={dist} />
                                               </div>
                                             </div>
@@ -773,15 +805,15 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                             })}
                           </div>
 
-                          {/* Desktop Layout */}
-                          <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-xs text-left">
+                          {/* Desktop Layout (Fixed Column Allocations) */}
+                          <div className="hidden md:block w-full overflow-hidden">
+                            <table className="w-full table-fixed text-xs text-left">
                               <thead className="bg-muted/40 text-muted-foreground border-b border-border">
                                 <tr>
-                                  <th className="w-9 py-2 pl-3 pr-1 font-medium">Sticker</th>
-                                  <th className="py-2 px-3 font-medium">Item</th>
-                                  <th className="py-2 px-3 font-medium">Property No.</th>
-                                  <th className="py-2 px-3 font-medium">Status</th>
+                                  <th className="w-12 py-2 pl-3 pr-1 font-medium">Sticker</th>
+                                  <th className="w-[44%] py-2 px-3 font-medium">Item</th>
+                                  <th className="w-[28%] py-2 px-3 font-medium">Property No.</th>
+                                  <th className="w-[28%] py-2 px-3 font-medium">Status</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-border/60">
@@ -791,6 +823,8 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                     primary.item?.name ||
                                     primary.serialized_asset?.item?.name ||
                                     'N/A';
+                                  const primaryPropNo =
+                                    primary.serialized_asset?.property_number || 'N/A';
                                   const primaryAssetId = primary.serialized_asset?.id;
                                   const primaryChecked =
                                     primaryAssetId &&
@@ -839,25 +873,39 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                             />
                                           ) : null}
                                         </td>
-                                        <td className="py-2 px-3 text-foreground">
-                                          {primaryItemName}
-                                          {isPrimaryMatched && (
-                                            <Badge
-                                              variant="outline"
-                                              className="ml-2 text-[9px] px-1 py-0 bg-primary/20 border-primary/30"
+                                        <td className="py-2 px-3 text-foreground min-w-0">
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            <span
+                                              className="truncate min-w-0 flex-1"
+                                              title={primaryItemName}
                                             >
-                                              Match
-                                            </Badge>
-                                          )}
+                                              {primaryItemName}
+                                            </span>
+                                            {isPrimaryMatched && (
+                                              <Badge
+                                                variant="outline"
+                                                className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30 shrink-0"
+                                              >
+                                                Match
+                                              </Badge>
+                                            )}
+                                          </div>
                                         </td>
-                                        <td className="py-2 px-3 font-mono text-muted-foreground">
-                                          {primary.serialized_asset?.property_number || 'N/A'}
+                                        <td className="py-2 px-3 font-mono text-muted-foreground min-w-0">
+                                          <div
+                                            className="truncate"
+                                            title={primaryPropNo}
+                                          >
+                                            {primaryPropNo}
+                                          </div>
                                         </td>
                                         <td
-                                          className="py-2 px-3"
+                                          className="py-2 px-3 min-w-0"
                                           onClick={(event) => event.stopPropagation()}
                                         >
-                                          <AssetStatusCell line={primary} rcpt={rcpt} dist={dist} />
+                                          <div className="min-w-0 max-w-full overflow-hidden">
+                                            <AssetStatusCell line={primary} rcpt={rcpt} dist={dist} />
+                                          </div>
                                         </td>
                                       </tr>
 
@@ -867,6 +915,8 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                           child.item?.name ||
                                           child.serialized_asset?.item?.name ||
                                           'N/A';
+                                        const childPropNo =
+                                          child.serialized_asset?.property_number || 'N/A';
                                         const childAssetId = child.serialized_asset?.id;
                                         const childChecked =
                                           childAssetId &&
@@ -916,28 +966,40 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                                 />
                                               ) : null}
                                             </td>
-                                            <td className="py-1.5 px-3 pl-6 text-muted-foreground">
-                                              <span className="inline-flex items-center gap-1">
+                                            <td className="py-1.5 px-3 pl-6 text-muted-foreground min-w-0">
+                                              <div className="flex items-center gap-1.5 min-w-0">
                                                 <Paperclip className="h-3 w-3 text-primary/70 shrink-0" />
-                                                {childItemName} (Attached)
+                                                <span
+                                                  className="truncate min-w-0 flex-1"
+                                                  title={`${childItemName} (Attached)`}
+                                                >
+                                                  {childItemName} (Attached)
+                                                </span>
                                                 {isChildMatched && (
                                                   <Badge
                                                     variant="outline"
-                                                    className="ml-2 text-[9px] px-1 py-0 bg-primary/20 border-primary/30"
+                                                    className="text-[9px] px-1 py-0 bg-primary/20 border-primary/30 shrink-0"
                                                   >
                                                     Match
                                                   </Badge>
                                                 )}
-                                              </span>
+                                              </div>
                                             </td>
-                                            <td className="py-1.5 px-3 font-mono text-muted-foreground text-[11px]">
-                                              {child.serialized_asset?.property_number || 'N/A'}
+                                            <td className="py-1.5 px-3 font-mono text-muted-foreground text-[11px] min-w-0">
+                                              <div
+                                                className="truncate"
+                                                title={childPropNo}
+                                              >
+                                                {childPropNo}
+                                              </div>
                                             </td>
                                             <td
-                                              className="py-1.5 px-3"
+                                              className="py-1.5 px-3 min-w-0"
                                               onClick={(event) => event.stopPropagation()}
                                             >
-                                              <AssetStatusCell line={child} rcpt={rcpt} dist={dist} />
+                                              <div className="min-w-0 max-w-full overflow-hidden">
+                                                <AssetStatusCell line={child} rcpt={rcpt} dist={dist} />
+                                              </div>
                                             </td>
                                           </tr>
                                         );

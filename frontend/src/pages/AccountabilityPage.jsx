@@ -169,18 +169,11 @@ export default function AccountabilityPage({ activeTab, handleApiCall }) {
   ];
 
   const getPageTitle = () => {
-    if (activeTab === 'accountability-assign') return 'Asset Accountability Assignment';
-    if (activeTab === 'accountability-list') return 'Accountability Receipts Registry';
-    return 'Asset Accountability & Custodianship';
+    if (activeTab === 'accountability-assign') return 'Assign Equipments';
+    if (activeTab === 'accountability-list') return 'Manage Equipments';
+    return 'Equipment Accountability & Custodianship';
   };
 
-  const getPageDescription = () => {
-    if (activeTab === 'accountability-assign')
-      return 'Issue assets to designated personnel, pair equipment sets, and generate PAR/ICS receipts.';
-    if (activeTab === 'accountability-list')
-      return 'View, filter, and manage active asset accountability receipts and issued equipment.';
-    return 'Manage equipment allocation, custodian assignments, and accountability receipt records.';
-  };
 
   const renderSkeleton = () => (
     <div className="flex flex-col gap-6">
@@ -287,9 +280,6 @@ export default function AccountabilityPage({ activeTab, handleApiCall }) {
         <h2 className="text-xl font-bold tracking-tight text-foreground">
           {getPageTitle()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {getPageDescription()}
-        </p>
       </div>
 
       {/* Loading Skeleton */}

@@ -654,7 +654,6 @@ export default function TransferOrReturnForm({
         {/* Action Type Toggle */}
         <div className="space-y-1.5">
           <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5 text-primary" />
             Action Type <span className="text-destructive">*</span>
           </Label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -683,9 +682,6 @@ export default function TransferOrReturnForm({
               />
               <div>
                 <span className="font-semibold text-xs text-foreground cursor-pointer">Return Equipment</span>
-                <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-                  Transfer item back to warehouse stock (Status becomes Available)
-                </p>
               </div>
             </label>
 
@@ -714,9 +710,6 @@ export default function TransferOrReturnForm({
               />
               <div>
                 <span className="font-semibold text-xs text-foreground cursor-pointer">Transfer Equipment</span>
-                <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-                  Reassign the holder and MR, then create a new ICS or PAR receipt
-                </p>
               </div>
             </label>
           </div>
@@ -725,7 +718,6 @@ export default function TransferOrReturnForm({
         {/* Asset Selection */}
         <div className="space-y-1.5">
           <Label htmlFor="asset_search" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-            <Package className="h-3.5 w-3.5 text-primary" />
             Select Serialized Asset <span className="text-destructive">*</span>
           </Label>
           <AssetSearch
@@ -736,12 +728,7 @@ export default function TransferOrReturnForm({
             transferType={form.transfer_type}
             placeholder="Search by asset name, SN, or property number..."
           />
-          {form.transfer_type === 'RETURN' && (
-            <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-              <AlertCircle className="h-3 w-3 text-warning-text shrink-0" />
-              Assets marked as <b className="text-foreground">[Available]</b> are already in warehouse stock and cannot be returned.
-            </p>
-          )}
+          {form.transfer_type === 'RETURN'}
         </div>
 
         {/* User Selectors Grid */}
@@ -749,8 +736,7 @@ export default function TransferOrReturnForm({
           {/* Return From / Transferring From -> user_id */}
           <div className="space-y-1.5">
             <Label htmlFor="user_id" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-              <UserCheck className="h-3.5 w-3.5 text-primary" />
-              {form.transfer_type === 'RETURN' ? 'Return From' : 'Transferring From'} (Current Holder) <span className="text-destructive">*</span>
+              {form.transfer_type === 'RETURN' ? 'Return From' : 'Transferring From'}<span className="text-destructive">*</span>
             </Label>
             <UserSearch
               id="user_id"
@@ -759,16 +745,12 @@ export default function TransferOrReturnForm({
               onSelectUser={(id) => handleFieldChange({ user_id: id })}
               placeholder="Search current holder..."
             />
-            <p className="text-[10px] text-muted-foreground">
-              Auto-filled from asset record — update only if actual holder differs.
-            </p>
           </div>
 
           {/* Receiving Officer / Transferring To -> transfered_to */}
           <div className="space-y-1.5">
             <Label htmlFor="transfered_to" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5 text-primary" />
-              {form.transfer_type === 'RETURN' ? 'Receiving Officer (Warehouse)' : 'Transferring To (Recipient)'} <span className="text-destructive">*</span>
+              {form.transfer_type === 'RETURN' ? 'Receiving Officer' : 'Transferring To'} <span className="text-destructive">*</span>
             </Label>
             <UserSearch
               id="transfered_to"
@@ -794,7 +776,6 @@ export default function TransferOrReturnForm({
                   placeholder={form.serialized_asset_id ? 'No MR found on the current receipt' : 'Select an asset first'}
                   className="h-8 text-xs bg-muted/40 border-border"
                 />
-                <p className="text-[10px] text-muted-foreground">Auto-filled from the asset’s latest ICS/PAR.</p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="new_mr_id" className="text-xs font-semibold text-muted-foreground">New MR <span className="text-destructive">*</span></Label>
@@ -805,9 +786,6 @@ export default function TransferOrReturnForm({
                   onSelectUser={(id) => handleFieldChange({ new_mr_id: id })}
                   placeholder="Search new MR..."
                 />
-                <p className="text-[10px] text-muted-foreground">
-                  Also used as the receipt’s Issued By & Received MR.
-                </p>
               </div>
             </>
           )}
@@ -824,7 +802,7 @@ export default function TransferOrReturnForm({
               id="description"
               type="text"
               required
-              placeholder="e.g., Laptop reassignment, unit relocation"
+              placeholder="Laptop reassignment, unit relocation"
               value={form.description}
               onChange={(e) => handleFieldChange({ description: e.target.value })}
               className="h-8 text-xs bg-card border-border"
@@ -842,8 +820,8 @@ export default function TransferOrReturnForm({
               required
               placeholder={
                 form.transfer_type === 'RETURN'
-                  ? 'e.g., Resigned, Retired, Defective'
-                  : 'e.g., Departmental Reassignment'
+                  ? 'Resigned, Retired, Defective'
+                  : 'Unit Reassignment'
               }
               value={form.reason}
               onChange={(e) => handleFieldChange({ reason: e.target.value })}
@@ -854,7 +832,6 @@ export default function TransferOrReturnForm({
           {/* Transaction Date */}
           <div className="space-y-1.5">
             <Label htmlFor="transfer_date" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-              <CalendarIcon className="h-3.5 w-3.5 text-primary" />
               Transaction Date <span className="text-destructive">*</span>
             </Label>
             <TransferDatePicker
@@ -867,7 +844,6 @@ export default function TransferOrReturnForm({
           {/* Remarks */}
           <div className="space-y-1.5">
             <Label htmlFor="remarks" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5 text-primary" />
               Remarks / Notes
             </Label>
             <Input

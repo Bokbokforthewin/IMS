@@ -49,30 +49,17 @@ const rawMenuItems = [
     icon: LayoutDashboard,
     permission: "view:dashboard_page",
     tabPrefixes: ["dashboard"],
-    subItems: [
-      { id: "dashboard-overview", label: "Overview", permission: "view:dashboard_page" },
-    ],
-  },
-  {
-    id: "reports",
-    label: "Reports",
-    icon: ReceiptText,
-    permission: "view:reports_page",
-    tabPrefixes: ["reports"],
-    subItems: [
-      { id: "reports-overview", label: "Reports", permission: "view:reports_page" },
-    ],
   },
   {
     id: "quick-receive",
-    label: "Quick Receive",
+    label: "Inbound",
     icon: PackageCheck,
     permission: "view:quick_receive_page",
     tabPrefixes: ["quick-receive"],
     subItems: [
       { id: "quick-receive-categories", label: "Categories", permission: "component:quick_category_widget" },
-      { id: "quick-receive-form", label: "Quick Receive Form", permission: "component:quick_receive_form_widget" },
-      { id: "quick-receive-history", label: "Received History", permission: "component:quick_receive_history_widget" },
+      { id: "quick-receive-form", label: "Entry", permission: "component:quick_receive_form_widget" },
+      { id: "quick-receive-history", label: "Records", permission: "component:quick_receive_history_widget" },
     ],
   },
   {
@@ -82,44 +69,44 @@ const rawMenuItems = [
     permission: "view:catalog_page",
     tabPrefixes: ["catalog"],
     subItems: [
-      { id: "catalog-categories", label: "Categories", permission: "component:catalog_category_widget" },
-      { id: "catalog-items", label: "Items", permission: "component:catalog_item_widget" },
+      { id: "catalog-categories", label: "Create", permission: "component:catalog_category_widget" },
+      { id: "catalog-items", label: "Item List", permission: "component:catalog_item_widget" },
     ],
   },
   {
     id: "receive",
-    label: "Receive Stock",
+    label: "Inbound",
     icon: PackageCheck,
     permission: "view:receiving_page",
     tabPrefixes: ["receive"],
     subItems: [
       { id: "receive-single", label: "Single Item", permission: "component:receive_single_item_widget" },
       { id: "receive-bundle", label: "Bundle / Set", permission: "component:receive_bulk_item_widget" },
-      { id: "receive-history", label: "Received History", permission: "component:receive_history_widget" },
+      { id: "receive-history", label: "Records", permission: "component:receive_history_widget" },
     ],
   },
   {
     id: "consumables",
-    label: "Issue Consumables",
+    label: "Consumables",
     icon: PackageOpen,
     permission: "view:consumables_page",
     tabPrefixes: ["consumables"],
     subItems: [
-      { id: "consumables-issue", label: "Issue Item", permission: "component:issue_consumable_item_widget" },
-      { id: "consumables-history", label: "Issue History", permission: "component:issue_history_widget" },
+      { id: "consumables-issue", label: "Issue", permission: "component:issue_consumable_item_widget" },
+      { id: "consumables-history", label: "Records", permission: "component:issue_history_widget" },
     ],
   },
   {
     id: "accountability",
-    label: "Assign Asset",
+    label: "Equipment",
     icon: ClipboardCheck,
     permission: "view:assets_page",
     tabPrefixes: ["accountability", "transfer-return"],
     subItems: [
-      { id: "accountability-assign", label: "Assign Form", permission: "component:assign_asset_form_widget" },
-      { id: "accountability-list", label: "Assigned List", permission: "component:assigned_list_widget" },
+      { id: "accountability-assign", label: "Assign", permission: "component:assign_asset_form_widget" },
+      { id: "accountability-list", label: "Manage Equipment", permission: "component:assigned_list_widget" },
       { id: "transfer-return-form", label: "Transfer / Return", permission: "component:transfer_return_form_widget" },
-      { id: "transfer-return-history", label: "Movement Logs", permission: "component:movement_logs_widget" },
+      { id: "transfer-return-history", label: "Transfer / Return Logs", permission: "component:movement_logs_widget" },
     ],
   },
   {
@@ -129,9 +116,16 @@ const rawMenuItems = [
     permission: "action:manage users",
     tabPrefixes: ["admin", "audit"],
     subItems: [
-      { id: "admin-users", label: "User Management", permission: "action:manage users" },
-      { id: "audit-logs", label: "Audit Logs", permission: "view:audit_trail_page" },
+      { id: "admin-users", label: "User", permission: "action:manage users" },
+      { id: "audit-logs", label: "Audit", permission: "view:audit_trail_page" },
     ],
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    icon: ReceiptText,
+    permission: "view:reports_page",
+    tabPrefixes: ["reports"],
   },
 ];
 

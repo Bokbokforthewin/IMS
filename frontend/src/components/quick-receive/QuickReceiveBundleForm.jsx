@@ -219,7 +219,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
       <div className="flex items-center gap-2 border-b border-border pb-3">
         <Boxes className="h-4 w-4 text-primary" />
         <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
-          Quick Receive Bundled Assets & Equipment Sets
+          Bundled & Equipment Sets
         </h3>
       </div>
 
@@ -228,7 +228,6 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field>
               <FieldLabel htmlFor="sets" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Layers className="w-3.5 h-3.5 text-muted-foreground" />
                 Number of Bundles (Sets) <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
@@ -236,19 +235,15 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
                 type="number"
                 min="1"
                 required
-                placeholder="e.g., 5"
+                placeholder="5"
                 value={sets}
                 onChange={(e) => setSets(e.target.value)}
                 className="mt-1.5 w-full"
               />
-              <FieldDescription className="text-[11px] text-muted-foreground mt-1">
-                Total number of identical composite equipment sets receiving stock.
-              </FieldDescription>
             </Field>
 
             <Field>
               <FieldLabel htmlFor="arrival_date" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <CalendarIconLucide className="w-3.5 h-3.5 text-muted-foreground" />
                 Arrival Date <span className="text-destructive">*</span>
               </FieldLabel>
               <ArrivalDatePicker
@@ -262,8 +257,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
           <Card className="rounded-lg border border-border bg-card shadow-2xs">
             <CardHeader className="border-b border-border py-3 px-4 sm:px-6">
               <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                <ShieldCheck className="size-4 text-primary" />
-                Main System Unit
+                Main Unit
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">
@@ -288,8 +282,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
             <Card key={index} className="rounded-lg border border-border bg-card shadow-2xs">
               <CardHeader className="flex flex-row items-center justify-between border-b border-border py-2.5 px-4 sm:px-6">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                  <Boxes className="size-4 text-muted-foreground" />
-                  Peripheral {index + 1} (e.g., Monitor, UPS, Keyboard)
+                  Attached to Set/Bundle {index + 1}
                 </CardTitle>
                 <Button
                   type="button"
@@ -326,7 +319,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
               disabled={setsNum <= 0}
             >
               <Plus className="size-4" />
-              Add Peripheral Component
+              Add to Bundle
             </Button>
           </div>
         </FieldGroup>
@@ -360,30 +353,30 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
         <Field orientation="horizontal" className="space-x-2">
           <RadioGroupItem value="new" id={`bundle-mode-new-${label}`} />
           <FieldLabel htmlFor={`bundle-mode-new-${label}`} className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-            Encode new catalog item
+            New Item
           </FieldLabel>
         </Field>
         <Field orientation="horizontal" className="space-x-2">
           <RadioGroupItem value="existing" id={`bundle-mode-existing-${label}`} />
           <FieldLabel htmlFor={`bundle-mode-existing-${label}`} className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-            Existing asset catalog item
+            Existing Item
           </FieldLabel>
         </Field>
       </RadioGroup>
 
       {value.item_mode === 'existing' ? (
-        <Field>
+        <Field className="w-full max-w-full min-w-0 items-stretch">
           <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <Search className="w-3.5 h-3.5 text-muted-foreground" />
             Select {label} <span className="text-destructive">*</span>
           </FieldLabel>
-          <div className="mt-1.5">
+          <div className="mt-1.5 w-full max-w-full min-w-0 block">
             <ItemPickerDialog
               items={items}
               categories={categories}
               value={value.item_id}
               filterTrackingType="asset"
-              onSelect={(item) => onChange({ ...value, item_id: String(item.id) })}
+              onSelect={(item) => onChange({ ...value, item_id: item ? String(item.id) : '' })}
             />
           </div>
         </Field>
@@ -391,7 +384,6 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
         <FieldGroup className="space-y-4">
           <Field>
             <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <Tag className="w-3.5 h-3.5 text-muted-foreground" />
               Category <span className="text-destructive">*</span>
             </FieldLabel>
             <Select 
@@ -400,7 +392,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
               onValueChange={(v) => onChange({ ...value, category_id: v })}
             >
               <SelectTrigger className="w-full mt-1.5">
-                <SelectValue placeholder="Select asset category..." />
+                <SelectValue placeholder="Select Equipment Category..." />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -421,7 +413,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
               </FieldLabel>
               <Input
                 required
-                placeholder="e.g., Desktop System Unit"
+                placeholder="Desktop System Unit"
                 value={value.name}
                 onChange={(e) => onChange({ ...value, name: e.target.value })}
                 className="mt-1.5 w-full"
@@ -429,12 +421,11 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
             </Field>
             <Field>
               <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Scale className="w-3.5 h-3.5 text-muted-foreground" />
                 Unit of Measure <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
                 required
-                placeholder="e.g., unit, set, piece"
+                placeholder="unit, set, piece"
                 value={value.unit_of_measure}
                 onChange={(e) => onChange({ ...value, unit_of_measure: e.target.value })}
                 className="mt-1.5 w-full"
@@ -454,8 +445,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Field>
           <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
-            Unit Cost (₱) <span className="text-destructive">*</span>
+            Unit Cost<span className="text-destructive">*</span>
           </FieldLabel>
           <Input
             type="number"
@@ -507,7 +497,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
         <Field>
           <FieldLabel className="text-xs font-medium text-muted-foreground">Model</FieldLabel>
           <Input
-            placeholder="e.g., OptiPlex 7090"
+            placeholder="OptiPlex 7090"
             value={value.model}
             onChange={(e) => onChange({ ...value, model: e.target.value })}
             className="mt-1.5 w-full"
@@ -516,7 +506,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
         <Field>
           <FieldLabel className="text-xs font-medium text-muted-foreground">Manufacturer</FieldLabel>
           <Input
-            placeholder="e.g., Dell Inc."
+            placeholder="Dell Inc."
             value={value.manufacturer_name}
             onChange={(e) => onChange({ ...value, manufacturer_name: e.target.value })}
             className="mt-1.5 w-full"
@@ -528,7 +518,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
             Country of Origin
           </FieldLabel>
           <Input
-            placeholder="e.g., Philippines, Japan"
+            placeholder="Philippines, Japan"
             value={value.country_of_origin}
             onChange={(e) => onChange({ ...value, country_of_origin: e.target.value })}
             className="mt-1.5 w-full"
@@ -542,7 +532,7 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
             Estimated Useful Life (in years)
           </FieldLabel>
           <Input
-            placeholder="e.g., 5"
+            placeholder="5"
             value={value.estimated_useful_life}
             onChange={(e) => onChange({ ...value, estimated_useful_life: e.target.value })}
             className="mt-1.5 w-full"

@@ -327,9 +327,6 @@ export default function ImageCaptureInput({ onImageSelected, value, currentImage
               Take Photo
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            JPG, PNG or WebP. Large photos are resized automatically.
-          </p>
         </div>
       )}
     </div>

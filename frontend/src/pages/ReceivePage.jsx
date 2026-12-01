@@ -23,18 +23,11 @@ export default function ReceivePage({
       <div>
         <h2 className="text-xl font-bold tracking-tight">
           {activeTab === 'receive-single'
-            ? 'Single Item Receiving'
+            ? 'Single Item Inbound'
             : activeTab === 'receive-bundle'
-            ? 'Bulk & Bundle Receiving'
-            : 'Receiving History & Logs'}
+            ? 'Bundle Item Imbound'
+            : 'Item Records & Logs'}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {activeTab === 'receive-single'
-            ? 'Process inbound inventory stock and register serial numbers for individual items.'
-            : activeTab === 'receive-bundle'
-            ? 'Encode bulk deliveries, bundled equipment sets, and composite packages.'
-            : 'Review past inbound deliveries, supplier receipts, and stock entries.'}
-        </p>
       </div>
 
       {/* 1. Receive Single Item Form */}

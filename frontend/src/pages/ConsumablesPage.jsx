@@ -37,13 +37,9 @@ export default function ConsumablesPage({ activeTab, handleApiCall, refreshData 
       {/* Prominent Page Header matching system patterns */}
       <div>
         <h2 className="text-xl font-bold tracking-tight text-foreground">
-          {activeTab === 'consumables-issue' ? 'Consumable Stocks & Issuance' : 'Consumable Issuance History'}
+          {activeTab === 'consumables-issue' ? 'Issue Consumables' 
+          : 'Issuance History'}
         </h2>
-        <p className="text-xs text-muted-foreground">
-          {activeTab === 'consumables-issue'
-            ? 'Manage available stock levels and process FIFO item issuances.'
-            : 'Track historical Requisition and Issue Slip (RIS) logs and batch breakdowns.'}
-        </p>
       </div>
 
       {/* 1. Issue Consumables / FIFO Stock Status Table */}

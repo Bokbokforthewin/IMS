@@ -63,23 +63,10 @@ export default function UserManagementPage() {
 
       {/* System Settings & Workflow Card */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sliders className="size-5 text-primary" />
-            System & Workflow Settings
-          </CardTitle>
-          <CardDescription>
-            Configure app-wide workflows and operational preferences.
-          </CardDescription>
-        </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border p-4 shadow-sm">
             <div className="space-y-0.5">
               <span className="font-semibold text-sm">Simplified Encoding Workflow</span>
-              <p className="text-xs text-muted-foreground">
-                When enabled, the sidebar displays <strong>Quick Receive</strong> for single-page encoding. 
-                When disabled, it separates items into <strong>Catalog</strong> and <strong>Receive Stock</strong>.
-              </p>
             </div>
             <div className="flex items-center gap-2">
               <Switch

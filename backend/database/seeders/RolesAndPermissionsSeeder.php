@@ -80,10 +80,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'view:assets_page',
             'view:consumables_page',
             'view:quick_receive_page',
-            'component:quick_category_widget',
             'component:quick_receive_form_widget',
             'component:quick_receive_history_widget',
-            'component:catalog_category_widget',
             'component:catalog_item_widget',
             'component:receive_single_item_widget',
             'component:receive_bulk_item_widget',
@@ -121,7 +119,6 @@ class RolesAndPermissionsSeeder extends Seeder
             'view:consumables_page',
             'view:assets_page',
             'view:reports_page',
-            'view:audit_trail_page',
             'component:assigned_list_widget',
             'component:movement_logs_widget',
         ]);

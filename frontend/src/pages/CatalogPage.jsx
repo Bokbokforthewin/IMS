@@ -93,13 +93,8 @@ export default function CatalogPage({
       {/* Prominent Page Header */}
       <div>
         <h2 className="text-xl font-bold tracking-tight">
-          {activeTab === 'catalog-categories' ? 'Category Management' : 'Item Catalog'}
+          {activeTab === 'catalog-categories' ? 'Create Category' : 'Catalog List'}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {activeTab === 'catalog-categories'
-            ? 'Manage inventory item classification groups and descriptions.'
-            : 'Maintain master list definitions for consumables and serialized equipment.'}
-        </p>
       </div>
 
       {/* Sub-view: Categories */}

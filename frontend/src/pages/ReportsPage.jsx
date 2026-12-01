@@ -130,14 +130,11 @@ export default function ReportsPage({ activeTab }) {
       <div>
         <h2 className="text-xl font-bold tracking-tight">
           {filters.report_type === "consumables"
-            ? "Consumables Issuance Report"
+            ? "Consumables Report"
             : filters.report_type === "assets"
-            ? "Serialized Assets Report"
-            : "Comprehensive Inventory Report"}
+            ? "Assets Report"
+            : "Comprehensive Report List"}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Filter and inspect inventory movements and asset valuations.
-        </p>
       </div>
 
       <ReportFilterBar

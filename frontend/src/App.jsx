@@ -428,7 +428,7 @@ export default function App() {
               borderRadius: "9999px",
               zIndex: 2147483647,
             }}
-            className="flex items-center justify-center border border-border bg-card text-foreground shadow-lg hover:bg-muted cursor-pointer"
+            className="flex items-center justify-center border border-border bg-secondary text-foreground shadow-lg hover:bg-muted cursor-pointer"
           >
             <ArrowUp className="h-4 w-4" />
           </button>,

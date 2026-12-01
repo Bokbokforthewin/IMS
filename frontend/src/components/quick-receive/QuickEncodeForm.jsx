@@ -295,11 +295,8 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
             <RadioGroupItem value="single" id="mode-single" className="mt-0.5" />
             <div>
               <FieldLabel htmlFor="mode-single" className="font-semibold text-xs sm:text-sm cursor-pointer text-foreground">
-                Standard / Single Item
+                Single Item
               </FieldLabel>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Rapidly encode and receive individual assets or consumable stock
-              </p>
             </div>
           </div>
 
@@ -316,9 +313,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
               <FieldLabel htmlFor="mode-bundle" className="font-semibold text-xs sm:text-sm cursor-pointer text-foreground">
                 Bundle / Set
               </FieldLabel>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Receive composite units paired with peripheral components
-              </p>
             </div>
           </div>
         </RadioGroup>
@@ -335,8 +329,8 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
           {/* Section Task Header */}
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <PackageCheck className="h-4 w-4 text-primary shrink-0" />
-            <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
-              Quick Item Encoding & Stock Receiving
+            <h3 className="text-s font-semibold tracking-wider uppercase text-muted-foreground">
+              Item Encoding
             </h3>
           </div>
 
@@ -351,13 +345,13 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                 <Field orientation="horizontal" className="space-x-2">
                   <RadioGroupItem value="new" id="mode-new" />
                   <FieldLabel htmlFor="mode-new" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-                    Encode new catalog item
+                    New Item
                   </FieldLabel>
                 </Field>
                 <Field orientation="horizontal" className="space-x-2">
                   <RadioGroupItem value="existing" id="mode-existing" />
                   <FieldLabel htmlFor="mode-existing" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-                    Existing catalog item (receive additional stock)
+                    Existing Item
                   </FieldLabel>
                 </Field>
               </RadioGroup>
@@ -380,11 +374,10 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                 <FieldGroup className="space-y-4">
                   <Field>
                     <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                       Category <span className="text-destructive">*</span>
                     </FieldLabel>
                     <Select items={categoryOptions} value={form.category_id} onValueChange={(v) => update({ category_id: v })}>
-                      <SelectTrigger className="w-full mt-1.5 bg-card border-border"><SelectValue placeholder="Select catalog category..." /></SelectTrigger>
+                      <SelectTrigger className="w-full mt-1.5 bg-card border-border"><SelectValue placeholder="Select Equipment Category..." /></SelectTrigger>
                       <SelectContent className="border-border z-50">
                         <SelectGroup>
                           {categoryOptions.map((opt) => (
@@ -402,7 +395,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                       </FieldLabel>
                       <Input
                         required
-                        placeholder="e.g., Wireless Ergonomic Mouse"
+                        placeholder="Mouse"
                         value={form.name}
                         onChange={(e) => update({ name: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -413,7 +406,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                         Brand
                       </FieldLabel>
                       <Input
-                        placeholder="e.g., Logitech"
+                        placeholder="Logitech"
                         value={form.brand}
                         onChange={(e) => update({ brand: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -423,12 +416,10 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field>
-                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <AlignLeft className="w-3.5 h-3.5 text-muted-foreground" />
-                        Specifications
+                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">                        Specifications
                       </FieldLabel>
                       <Textarea
-                        placeholder="e.g., Bluetooth 5.0, Rechargeable"
+                        placeholder="Bluetooth 5.0, Rechargeable"
                         value={form.specifications}
                         onChange={(e) => update({ specifications: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -436,12 +427,11 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                     </Field>
                     <Field>
                       <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <Scale className="w-3.5 h-3.5 text-muted-foreground" />
                         Unit of Measure <span className="text-destructive">*</span>
                       </FieldLabel>
                       <Input
                         required
-                        placeholder="e.g., piece, box, set"
+                        placeholder="piece, box, set"
                         value={form.unit_of_measure}
                         onChange={(e) => update({ unit_of_measure: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -461,13 +451,13 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                       <Field orientation="horizontal" className="space-x-2">
                         <RadioGroupItem value="asset" id="tt-asset" />
                         <FieldLabel htmlFor="tt-asset" className="font-medium text-xs cursor-pointer text-foreground">
-                          Asset (Capitalized / Tracked Equipment)
+                          Equipment
                         </FieldLabel>
                       </Field>
                       <Field orientation="horizontal" className="space-x-2">
                         <RadioGroupItem value="consumable" id="tt-consumable" />
                         <FieldLabel htmlFor="tt-consumable" className="font-medium text-xs cursor-pointer text-foreground">
-                          Consumable (Office/Store Inventory)
+                          Consumable
                         </FieldLabel>
                       </Field>
                     </RadioGroup>
@@ -487,7 +477,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                         type="number"
                         min="0"
                         required
-                        placeholder="e.g., 5"
+                        placeholder="5"
                         value={form.reorder_level}
                         onChange={(e) => update({ reorder_level: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -503,7 +493,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                       <Input
                         type="number"
                         min="0"
-                        placeholder="e.g., 3"
+                        placeholder="5 years"
                         value={form.estimated_useful_life}
                         onChange={(e) => update({ estimated_useful_life: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
@@ -525,7 +515,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Field>
                     <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
                       Unit Cost (₱) <span className="text-destructive">*</span>
                     </FieldLabel>
                     <Input
@@ -541,7 +530,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                   </Field>
                   <Field>
                     <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
                       Arrival Date <span className="text-destructive">*</span>
                     </FieldLabel>
                     <ArrivalDatePicker
@@ -551,14 +539,13 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                   </Field>
                   <Field>
                     <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <Layers className="w-3.5 h-3.5 text-muted-foreground" />
                       Quantity <span className="text-destructive">*</span>
                     </FieldLabel>
                     <Input
                       type="number"
                       min="1"
                       required
-                      placeholder="e.g., 10"
+                      placeholder="10"
                       value={form.quantity}
                       onChange={(e) => update({ quantity: e.target.value })}
                       className="mt-1.5 w-full bg-card border-border"
@@ -570,7 +557,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                   <FieldSet className="rounded-lg border border-border bg-muted/30 p-4 space-y-4">
                     <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
                       <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                      Asset Tracking & Serial Details
+                      Equipment & Serial Tracking
                     </FieldLegend>
 
                     <FieldGroup className="space-y-4">
@@ -585,9 +572,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                               Assign Property Number
                             </FieldLabel>
                           </div>
-                          <FieldDescription className="text-[11px] text-muted-foreground pl-1">
-                            Auto-generate or assign property inventory tags.
-                          </FieldDescription>
                         </Field>
 
                         <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
@@ -597,12 +581,9 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                               onCheckedChange={(c) => update({ has_serial_number: c })}
                             />
                             <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
-                              Track Serial Numbers
+                              Scan Serial Number
                             </FieldLabel>
                           </div>
-                          <FieldDescription className="text-[11px] text-muted-foreground pl-1">
-                            Require entering or scanning serial numbers per unit.
-                          </FieldDescription>
                         </Field>
                       </div>
 
@@ -610,7 +591,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                         <Field>
                           <FieldLabel className="text-xs font-medium text-muted-foreground">Model</FieldLabel>
                           <Input
-                            placeholder="e.g., Latitude 5420"
+                            placeholder="Latitude 5420"
                             value={form.model}
                             onChange={(e) => update({ model: e.target.value })}
                             className="mt-1.5 w-full bg-card border-border"
@@ -619,7 +600,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                         <Field>
                           <FieldLabel className="text-xs font-medium text-muted-foreground">Manufacturer</FieldLabel>
                           <Input
-                            placeholder="e.g., Dell Inc."
+                            placeholder="Dell Inc."
                             value={form.manufacturer_name}
                             onChange={(e) => update({ manufacturer_name: e.target.value })}
                             className="mt-1.5 w-full bg-card border-border"
@@ -627,11 +608,10 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                         </Field>
                         <Field>
                           <FieldLabel className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                            <Globe className="w-3.5 h-3.5" />
                             Country of Origin
                           </FieldLabel>
                           <Input
-                            placeholder="e.g., Philippines, Japan"
+                            placeholder="Philippines, Japan"
                             value={form.country_of_origin}
                             onChange={(e) => update({ country_of_origin: e.target.value })}
                             className="mt-1.5 w-full bg-card border-border"
