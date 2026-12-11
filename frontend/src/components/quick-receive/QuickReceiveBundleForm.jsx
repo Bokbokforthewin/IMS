@@ -1,174 +1,93 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Boxes, Plus, Trash2, Save, Layers, Calendar as CalendarIconLucide, 
-  DollarSign, ShieldCheck, Globe, Search, Scale, Tag 
-} from 'lucide-react';
-import { Field, FieldLabel, FieldGroup, FieldDescription, FieldSet, FieldLegend } from '@/components/ui/field';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Boxes, Plus, Trash2, Save, Globe, Search } from 'lucide-react';
+import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@/components/ui/input-group';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import SerialNumberScanner from '../receive/SerialNumberScanner.jsx';
 import ItemPickerDialog from '@/components/ItemPickerDialog.jsx';
 import ImageCaptureInput from '@/components/ImageCaptureInput.jsx';
-
-// --- Date Helpers ---
-function formatDateDisplay(date) {
-  if (!date || isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
-function formatISO(date) {
-  if (!date || isNaN(date.getTime())) return '';
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function parseISO(isoString) {
-  if (!isoString) return undefined;
-  const [y, m, d] = isoString.split('-').map(Number);
-  if (y && m && d) return new Date(y, m - 1, d);
-  const date = new Date(isoString);
-  return isNaN(date.getTime()) ? undefined : date;
-}
-
-function isValidDate(date) {
-  return !!date && !isNaN(date.getTime());
-}
-
-// --- DatePicker Component using Shadcn InputGroup + Popover + Calendar ---
-function ArrivalDatePicker({ value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const currentDate = parseISO(value);
-  const [month, setMonth] = useState(currentDate || new Date());
-  const [inputValue, setInputValue] = useState(formatDateDisplay(currentDate));
-
-  useEffect(() => {
-    const parsed = parseISO(value);
-    setInputValue(formatDateDisplay(parsed));
-    if (parsed) setMonth(parsed);
-  }, [value]);
-
-  const handleInputChange = (e) => {
-    const rawVal = e.target.value;
-    setInputValue(rawVal);
-    const parsed = new Date(rawVal);
-    if (isValidDate(parsed)) {
-      onChange(formatISO(parsed));
-      setMonth(parsed);
-    }
-  };
-
-  const handleSelectDate = (selectedDate) => {
-    if (selectedDate) {
-      onChange(formatISO(selectedDate));
-      setInputValue(formatDateDisplay(selectedDate));
-    } else {
-      onChange('');
-      setInputValue('');
-    }
-    setOpen(false);
-  };
-
-  return (
-    <InputGroup className="mt-1.5 w-full">
-      <InputGroupInput
-        id="arrival_date"
-        value={inputValue}
-        placeholder="e.g., June 01, 2026"
-        onChange={handleInputChange}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-        required
-      />
-      <InputGroupAddon align="inline-end">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={
-              <InputGroupButton
-                id="date-picker-trigger"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Select arrival date"
-                type="button"
-              >
-                <CalendarIconLucide className="size-4 text-muted-foreground" />
-                <span className="sr-only">Select arrival date</span>
-              </InputGroupButton>
-            }
-          />
-          <PopoverContent
-            className="w-auto overflow-hidden p-0 border border-border"
-            align="end"
-            alignOffset={-8}
-            sideOffset={10}
-          >
-            <Calendar
-              mode="single"
-              selected={currentDate}
-              month={month}
-              onMonthChange={setMonth}
-              onSelect={handleSelectDate}
-            />
-          </PopoverContent>
-        </Popover>
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
+import ArrivalDatePicker from '../receive/ArrivalDatePicker.jsx';
+import api from '@/api/client';
 
 function emptyComponent() {
   return {
-    item_mode: 'new', item_id: '', category_id: '',
-    name: '', brand: '', specifications: '', type: '', unit_of_measure: '',
-    unit_cost: '', has_property_number: false,
+    item_mode: 'new',
+    item_id: '',
+    category_id: '',
+    name: '',
+    brand: '',
+    specifications: '',
+    type: '',
+    unit_of_measure: '',
+    unit_cost: '',
+    has_property_number: false,
     has_serial_number: true,
-    model: '', manufacturer_name: '', country_of_origin: '', estimated_useful_life: '',
+    model: '',
+    manufacturer_name: '',
+    country_of_origin: '',
+    estimated_useful_life: '',
     serial_numbers: [],
     image: null,
   };
 }
 
+function appendComponentToFormData(formData, prefix, component) {
+  formData.append(`${prefix}[item_mode]`, component.item_mode);
+
+  if (component.item_mode === 'existing') {
+    if (component.item_id) formData.append(`${prefix}[item_id]`, component.item_id);
+  } else {
+    if (component.category_id) formData.append(`${prefix}[category_id]`, component.category_id);
+    if (component.name) formData.append(`${prefix}[name]`, component.name);
+    if (component.unit_of_measure) formData.append(`${prefix}[unit_of_measure]`, component.unit_of_measure);
+    if (component.image instanceof File) {
+      formData.append(`${prefix}[image]`, component.image);
+    }
+  }
+
+  if (component.brand) formData.append(`${prefix}[brand]`, component.brand);
+  if (component.specifications) formData.append(`${prefix}[specifications]`, component.specifications);
+  if (component.type) formData.append(`${prefix}[type]`, component.type);
+  if (component.estimated_useful_life) {
+    formData.append(`${prefix}[estimated_useful_life]`, component.estimated_useful_life);
+  }
+
+  formData.append(`${prefix}[unit_cost]`, component.unit_cost);
+  formData.append(`${prefix}[has_property_number]`, component.has_property_number ? '1' : '0');
+  formData.append(`${prefix}[has_serial_number]`, component.has_serial_number ? '1' : '0');
+
+  if (component.model) formData.append(`${prefix}[model]`, component.model);
+  if (component.manufacturer_name) formData.append(`${prefix}[manufacturer_name]`, component.manufacturer_name);
+  if (component.country_of_origin) formData.append(`${prefix}[country_of_origin]`, component.country_of_origin);
+
+  if (component.has_serial_number) {
+    component.serial_numbers.forEach((sn, idx) => {
+      formData.append(`${prefix}[serial_numbers][${idx}]`, sn);
+    });
+  }
+}
+
 export default function QuickReceiveBundleForm({ categories, items, handleApiCall }) {
   const [sets, setSets] = useState('');
   const [arrivalDate, setArrivalDate] = useState('');
-  const [main, setMain] = useState(emptyComponent());
+  const [main, setMain] = useState(emptyComponent);
   const [peripherals, setPeripherals] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   const setsNum = Number(sets) || 0;
 
   const isComponentValid = (c) => {
-    const basicValid = (c.item_mode === 'existing' && c.item_id) || 
-                       (c.item_mode === 'new' && c.category_id && c.name && c.unit_of_measure);
+    const basicValid =
+      (c.item_mode === 'existing' && c.item_id) ||
+      (c.item_mode === 'new' && c.category_id && c.name && c.unit_of_measure);
     const serialValid = !c.has_serial_number || c.serial_numbers.length === setsNum;
-    return basicValid && c.unit_cost && serialValid;
+    return Boolean(basicValid && c.unit_cost && serialValid);
   };
 
   const isReady =
@@ -177,45 +96,44 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
     peripherals.every(isComponentValid) &&
     (peripherals.length === 0 || main.has_property_number);
 
-  const buildPayload = (component) => ({
-    item_mode: component.item_mode,
-    item_id: component.item_mode === 'existing' ? component.item_id : undefined,
-    category_id: component.item_mode === 'new' ? component.category_id : undefined,
-    name: component.item_mode === 'new' ? component.name : undefined,
-    brand: component.brand || null,
-    specifications: component.specifications || null,
-    type: component.type || null,
-    unit_of_measure: component.item_mode === 'new' ? component.unit_of_measure : undefined,
-    estimated_useful_life: component.estimated_useful_life || null,
-    unit_cost: component.unit_cost,
-    has_property_number: component.has_property_number,
-    has_serial_number: component.has_serial_number,
-    model: component.model || null,
-    manufacturer_name: component.manufacturer_name || null,
-    country_of_origin: component.country_of_origin || null,
-    serial_numbers: component.has_serial_number ? component.serial_numbers : [],
-  });
+  const resetBundleForm = () => {
+    setSets('');
+    setArrivalDate('');
+    setMain(emptyComponent());
+    setPeripherals([]);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!isReady) return;
     setSubmitting(true);
 
-    const payload = {
-      sets: setsNum,
-      arrival_date: arrivalDate || undefined,
-      main: buildPayload(main),
-      peripherals: peripherals.map(buildPayload),
-    };
+    const formData = new FormData();
+    formData.append('sets', String(setsNum));
+    if (arrivalDate) {
+      formData.append('arrival_date', arrivalDate);
+    }
 
-    handleApiCall('/quick-receive-bundle', payload, () => {
-      setSets(''); setArrivalDate(''); setMain(emptyComponent()); setPeripherals([]);
-    }).finally(() => setSubmitting(false));
+    appendComponentToFormData(formData, 'main', main);
+    peripherals.forEach((p, idx) => {
+      appendComponentToFormData(formData, `peripherals[${idx}]`, p);
+    });
+
+    const endpoint = '/v1/quick-receive-bundle';
+
+    if (typeof handleApiCall === 'function') {
+      handleApiCall(endpoint, formData, resetBundleForm, 'POST').finally(() => setSubmitting(false));
+    } else {
+      api.post(endpoint, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+        .then(resetBundleForm)
+        .finally(() => setSubmitting(false));
+    }
   };
 
   return (
     <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-      {/* Prominent Task Title Header */}
       <div className="flex items-center gap-2 border-b border-border pb-3">
         <Boxes className="h-4 w-4 text-primary" />
         <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
@@ -227,11 +145,11 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
         <FieldGroup className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field>
-              <FieldLabel htmlFor="sets" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <FieldLabel htmlFor="bundle_sets" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 Number of Bundles (Sets) <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
-                id="sets"
+                id="bundle_sets"
                 type="number"
                 min="1"
                 required
@@ -243,17 +161,18 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="arrival_date" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <FieldLabel htmlFor="bundle_arrival_date" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 Arrival Date <span className="text-destructive">*</span>
               </FieldLabel>
               <ArrivalDatePicker
+                id="bundle_arrival_date"
                 value={arrivalDate}
-                onChange={(dateStr) => setArrivalDate(dateStr)}
+                onChange={setArrivalDate}
+                required
               />
             </Field>
           </div>
 
-          {/* Main System Unit Card */}
           <Card className="rounded-lg border border-border bg-card shadow-2xs">
             <CardHeader className="border-b border-border py-3 px-4 sm:px-6">
               <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
@@ -277,9 +196,8 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
             </CardContent>
           </Card>
 
-          {/* Peripherals Cards */}
           {peripherals.map((p, index) => (
-            <Card key={index} className="rounded-lg border border-border bg-card shadow-2xs">
+            <Card key={`peripheral-${index}`} className="rounded-lg border border-border bg-card shadow-2xs">
               <CardHeader className="flex flex-row items-center justify-between border-b border-border py-2.5 px-4 sm:px-6">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
                   Attached to Set/Bundle {index + 1}
@@ -288,7 +206,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => setPeripherals(peripherals.filter((_, i) => i !== index))}
+                  onClick={() => setPeripherals((prev) => prev.filter((_, i) => i !== index))}
                   className="h-7 text-xs gap-1.5"
                 >
                   <Trash2 className="size-3.5" />
@@ -303,7 +221,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
                   value={p}
                   sets={setsNum}
                   onChange={(updated) =>
-                    setPeripherals(peripherals.map((x, i) => (i === index ? updated : x)))
+                    setPeripherals((prev) => prev.map((x, i) => (i === index ? updated : x)))
                   }
                 />
               </CardContent>
@@ -315,7 +233,7 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
               type="button"
               variant="outline"
               className="gap-2 text-xs"
-              onClick={() => setPeripherals([...peripherals, emptyComponent()])}
+              onClick={() => setPeripherals((prev) => [...prev, emptyComponent()])}
               disabled={setsNum <= 0}
             >
               <Plus className="size-4" />
@@ -340,14 +258,27 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
 }
 
 function ComponentFields({ label, items, categories, value, onChange, sets }) {
-  const categoryOptions = (categories || []).map((c) => ({ value: String(c.id), label: c.name }));
+  const categoryOptions = useMemo(
+    () => (categories || []).map((c) => ({ value: String(c.id), label: c.name })),
+    [categories]
+  );
+
+  const previewUrl = useMemo(() => {
+    if (!(value.image instanceof File)) return null;
+    return URL.createObjectURL(value.image);
+  }, [value.image]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   return (
     <FieldGroup className="space-y-4">
-      {/* Item Mode Switcher */}
       <RadioGroup
         value={value.item_mode}
-        onValueChange={(v) => onChange({ ...value, item_mode: v, item_id: '' })}
+        onValueChange={(v) => onChange({ ...value, item_mode: v, item_id: '', serial_numbers: [] })}
         className="flex flex-col sm:flex-row gap-3 sm:gap-6 border-b border-border/60 pb-3"
       >
         <Field orientation="horizontal" className="space-x-2">
@@ -386,9 +317,9 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
             <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
               Category <span className="text-destructive">*</span>
             </FieldLabel>
-            <Select 
-              items={categoryOptions} 
-              value={value.category_id} 
+            <Select
+              items={categoryOptions}
+              value={value.category_id}
               onValueChange={(v) => onChange({ ...value, category_id: v })}
             >
               <SelectTrigger className="w-full mt-1.5">
@@ -433,15 +364,13 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
             </Field>
           </div>
 
-          {/* Image Capture & Upload Field */}
           <ImageCaptureInput
             onImageSelected={(file) => onChange({ ...value, image: file })}
-            currentImageUrl={value.image ? URL.createObjectURL(value.image) : null}
+            currentImageUrl={previewUrl}
           />
         </FieldGroup>
       )}
 
-      {/* Pricing & Serial Switches Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Field>
           <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -459,7 +388,6 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
           />
         </Field>
 
-        {/* Toggle Property Number */}
         <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
           <div className="flex items-center gap-3">
             <Switch
@@ -472,7 +400,6 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
           </div>
         </Field>
 
-        {/* Toggle Serial Number Tracking */}
         <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
           <div className="flex items-center gap-3">
             <Switch
@@ -492,7 +419,6 @@ function ComponentFields({ label, items, categories, value, onChange, sets }) {
         </Field>
       </div>
 
-      {/* Model Specs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Field>
           <FieldLabel className="text-xs font-medium text-muted-foreground">Model</FieldLabel>

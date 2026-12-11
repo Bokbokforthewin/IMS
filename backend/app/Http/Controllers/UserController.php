@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -78,20 +78,13 @@ class UserController extends Controller
     public function options(): \Illuminate\Http\JsonResponse
     {
         try {
-            $users = User::select([
-                    'id',
-                    'name',
-                    'email',
-                    'unit',
-                    'division',
-                    'designation',
-                ])
+            $users = User::select(['id', 'name'])
                 ->orderBy('name', 'asc')
                 ->get();
 
             return response()->json($users, 200);
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to fetch user options: ' . $e->getMessage());
+            Log::error('Failed to fetch user options: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to load user options.'], 500);
         }
     }
@@ -171,7 +164,6 @@ class UserController extends Controller
             }
         }
 
-        // Strip any permissions already granted by the user's assigned roles so only true direct overrides remain
         $roleGrantedPermissions = $user->getPermissionsViaRoles()->pluck('name')->toArray();
         $directOnlyPermissions = array_values(array_diff($newPermissions, $roleGrantedPermissions));
 
@@ -190,7 +182,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|unique:users,email',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:8',
             'unit' => 'nullable|string|max:255',
             'division' => 'nullable|string|max:255',
             'designation' => 'nullable|string|max:255',
@@ -211,10 +203,13 @@ class UserController extends Controller
         }
 
         $userData = collect($validated)->except('role')->toArray();
-        $userData['password'] = bcrypt($userData['password']);
+        $userData['password'] = !empty($validated['password'])
+            ? bcrypt($validated['password'])
+            : '';
         $userData['unit'] = $userData['unit'] ?? '';
         $userData['division'] = $userData['division'] ?? '';
         $userData['designation'] = $userData['designation'] ?? '';
+        $userData['is_head'] = (bool) ($validated['is_head'] ?? false);
 
         $user = User::create($userData);
 
@@ -237,7 +232,7 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'email' => ['sometimes', 'required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['sometimes', 'required', 'email', 'unique:users,email,' . $user->id],
             'unit' => 'nullable|string|max:255',
             'division' => 'nullable|string|max:255',
             'designation' => 'nullable|string|max:255',

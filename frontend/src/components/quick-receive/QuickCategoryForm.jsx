@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Tag, AlignLeft, Save, FolderPlus, Layers, Pencil, Trash2 } from 'lucide-react';
 import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -49,62 +49,61 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+const INITIAL_FORM = { name: '', description: '' };
+
 export default function QuickCategoryForm({
   categories = [],
   handleApiCall,
   onSuccess,
 }) {
-  const [formData, setFormData] = useState({ name: '', description: '' });
+  const [formData, setFormData] = useState(INITIAL_FORM);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  // Handle Form Submission
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (typeof handleApiCall === 'function') {
-      handleApiCall('/categories', formData, () => {
-        setFormData({ name: '', description: '' });
-        if (typeof onSuccess === 'function') onSuccess();
-      });
-    }
+    if (typeof handleApiCall !== 'function') return;
+
+    handleApiCall('/v1/categories', formData, () => {
+      setFormData(INITIAL_FORM);
+      if (typeof onSuccess === 'function') onSuccess();
+    });
   };
 
-  // Inline Category Save/Update Handler
   const handleSaveCategory = (updatedCat) => {
-    if (typeof handleApiCall === 'function') {
-      handleApiCall(
-        `/categories/${updatedCat.id}`,
-        updatedCat,
-        () => {
-          if (typeof onSuccess === 'function') onSuccess();
-        },
-        'PUT'
-      );
-    }
+    if (typeof handleApiCall !== 'function') return;
+
+    handleApiCall(
+      `/v1/categories/${updatedCat.id}`,
+      updatedCat,
+      () => {
+        if (typeof onSuccess === 'function') onSuccess();
+      },
+      'PUT'
+    );
   };
 
-  // Inline Category Delete Handler
   const handleDeleteCategory = (categoryId) => {
-    if (typeof handleApiCall === 'function') {
-      handleApiCall(
-        `/categories/${categoryId}`,
-        {},
-        () => {
-          if (typeof onSuccess === 'function') onSuccess();
-        },
-        'DELETE'
-      );
-    }
+    if (typeof handleApiCall !== 'function') return;
+
+    handleApiCall(
+      `/v1/categories/${categoryId}`,
+      {},
+      () => {
+        if (typeof onSuccess === 'function') onSuccess();
+      },
+      'DELETE'
+    );
   };
 
-  // Dynamic Pagination Calculations
   const totalItems = categories.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
   const validPage = Math.max(1, Math.min(currentPage, totalPages));
   const startIndex = (validPage - 1) * itemsPerPage;
-  const paginatedCategories = categories.slice(
-    startIndex,
-    startIndex + itemsPerPage
+
+  const paginatedCategories = useMemo(
+    () => categories.slice(startIndex, startIndex + itemsPerPage),
+    [categories, startIndex, itemsPerPage]
   );
 
   const handleRowsPerPageChange = (value) => {
@@ -114,9 +113,7 @@ export default function QuickCategoryForm({
 
   return (
     <div className="space-y-6">
-      {/* 1. Category Creation Form Card */}
       <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-        {/* Task Title Header */}
         <div className="flex items-center gap-2 border-b border-border pb-3">
           <FolderPlus className="h-4 w-4 text-primary" />
           <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
@@ -180,9 +177,7 @@ export default function QuickCategoryForm({
         </form>
       </div>
 
-      {/* 2. Category List Table & Card Container */}
       <div className="min-w-0 w-full rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
-        {/* Table Title Header */}
         <div className="flex items-center gap-2 border-b border-border pb-3">
           <Layers className="h-4 w-4 text-primary" />
           <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
@@ -190,7 +185,6 @@ export default function QuickCategoryForm({
           </h3>
         </div>
 
-        {/* Main Table / Mobile Card Container */}
         <div className="w-full min-w-0 overflow-hidden rounded-lg border border-border bg-card">
           {paginatedCategories.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground text-sm">
@@ -198,7 +192,6 @@ export default function QuickCategoryForm({
             </div>
           ) : (
             <>
-              {/* DESKTOP VIEW */}
               <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-muted/50">
@@ -227,17 +220,14 @@ export default function QuickCategoryForm({
                 </Table>
               </div>
 
-              {/* MOBILE STACKED VIEW */}
               <div className="divide-y divide-border md:hidden">
                 {paginatedCategories.map((cat) => (
                   <div key={`mob-${cat.id}`} className="p-4 space-y-3 min-w-0">
-                    <div className="flex items-start justify-between gap-2 min-w-0">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h4 className="font-semibold text-sm text-foreground break-words">{cat.name}</h4>
-                        <p className="text-xs text-muted-foreground break-words">{cat.description || 'No description provided.'}</p>
-                      </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <h4 className="font-semibold text-sm text-foreground break-words">{cat.name}</h4>
+                      <p className="text-xs text-muted-foreground break-words">{cat.description || 'No description provided.'}</p>
                     </div>
-                    
+
                     <div className="pt-2 border-t border-border/50 flex justify-end">
                       <CategoryActions
                         cat={cat}
@@ -252,7 +242,6 @@ export default function QuickCategoryForm({
           )}
         </div>
 
-        {/* Footer Controls: Pagination */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
           <Field orientation="horizontal" className="w-fit flex items-center gap-2">
             <FieldLabel htmlFor="select-rows-per-page" className="text-xs text-muted-foreground">
@@ -306,23 +295,28 @@ export default function QuickCategoryForm({
   );
 }
 
-// Extracted Category Actions Component
 function CategoryActions({ cat, handleSaveCategory, handleDeleteCategory }) {
   const [name, setName] = useState(cat.name);
   const [description, setDescription] = useState(cat.description || '');
   const [isEditOpen, setIsEditOpen] = useState(false);
 
+  useEffect(() => {
+    if (isEditOpen) {
+      setName(cat.name);
+      setDescription(cat.description || '');
+    }
+  }, [isEditOpen, cat.name, cat.description]);
+
   const handleSubmitEdit = (e) => {
     e.preventDefault();
     if (handleSaveCategory) {
-      handleSaveCategory({ ...cat, name, description });
+      handleSaveCategory({ ...cat, name: name.trim(), description });
     }
     setIsEditOpen(false);
   };
 
   return (
     <div className="flex items-center justify-end gap-2">
-      {/* EDIT DIALOG */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogTrigger asChild>
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
@@ -382,7 +376,6 @@ function CategoryActions({ cat, handleSaveCategory, handleDeleteCategory }) {
         </DialogContent>
       </Dialog>
 
-      {/* DELETE ALERT DIALOG */}
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <Button variant="destructive" size="sm" className="h-8 gap-1.5 text-xs">

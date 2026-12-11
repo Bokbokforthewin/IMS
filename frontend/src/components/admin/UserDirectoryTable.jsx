@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Search, Shield, RefreshCw, MoreVertical, UserCog, Pencil } from "lucide-react";
+import { Search, Shield, RefreshCw, MoreVertical, UserCog, Pencil, UserPlus } from "lucide-react";
 
 import api from "../../api/client";
 
@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import AddUser from "./AddUser.jsx";
 import UserAccessModal from "./UserAccessModal.jsx";
 import EditUserInfo from "./EditUserInfo.jsx";
 
@@ -22,6 +23,9 @@ export default function UserDirectoryTable() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Add User Modal state
+  const [isAddUserOpen, setIsAddUserOpen] = useState(false);
 
   // Manage User Access Modal state
   const [selectedAccessUser, setSelectedAccessUser] = useState(null);
@@ -74,12 +78,10 @@ export default function UserDirectoryTable() {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return true;
 
-    // Safe Role Normalization
     const userRoles = (user.roles || []).map((r) =>
       typeof r === "string" ? r.toLowerCase() : r.name?.toLowerCase() || ""
     );
 
-    // Safe Permission Normalization
     const userPerms = (user.permissions || user.all_permissions || []).map((p) =>
       typeof p === "string" ? p.toLowerCase() : p.name?.toLowerCase() || ""
     );
@@ -104,7 +106,7 @@ export default function UserDirectoryTable() {
             <CardDescription>Total accounts: {users.length}</CardDescription>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
             <div className="relative flex-1 sm:w-80">
               <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
               <Input
@@ -124,6 +126,15 @@ export default function UserDirectoryTable() {
               title="Refresh users"
             >
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => setIsAddUserOpen(true)}
+              className="gap-1.5"
+            >
+              <UserPlus className="size-4" />
+              Add User
             </Button>
           </div>
         </CardHeader>
@@ -156,19 +167,16 @@ export default function UserDirectoryTable() {
                   </TableRow>
                 ) : (
                   filteredUsers.map((user) => {
-                    // Normalize roles (Array of strings OR Array of objects)
                     const roles = (user.roles || []).map((r) =>
                       typeof r === "string" ? r : r.name
                     );
 
-                    // Normalize direct permissions (Array of strings OR Array of objects)
                     const directPermissions = (user.permissions || []).map((p) =>
                       typeof p === "string" ? p : p.name
                     );
 
                     return (
                       <TableRow key={user.id} className="hover:bg-muted/40">
-                        {/* USER DETAILS */}
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="font-semibold text-foreground">{user.name}</span>
@@ -176,7 +184,6 @@ export default function UserDirectoryTable() {
                           </div>
                         </TableCell>
 
-                        {/* ORGANIZATION */}
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="text-sm font-medium">{user.unit || "—"}</span>
@@ -187,7 +194,6 @@ export default function UserDirectoryTable() {
                           </div>
                         </TableCell>
 
-                        {/* ROLES */}
                         <TableCell>
                           {roles.length === 0 ? (
                             <Badge variant="secondary" className="font-normal text-muted-foreground">
@@ -209,7 +215,6 @@ export default function UserDirectoryTable() {
                           )}
                         </TableCell>
 
-                        {/* DIRECT PERMISSIONS */}
                         <TableCell className="text-center">
                           {directPermissions.length > 0 ? (
                             <Badge variant="secondary" className="font-mono">
@@ -220,7 +225,6 @@ export default function UserDirectoryTable() {
                           )}
                         </TableCell>
 
-                        {/* ACTIONS */}
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -253,6 +257,13 @@ export default function UserDirectoryTable() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ADD USER MODAL */}
+      <AddUser
+        open={isAddUserOpen}
+        onOpenChange={setIsAddUserOpen}
+        onUserAdded={fetchUsers}
+      />
 
       {/* EDIT USER INFO MODAL */}
       {selectedEditUser && (

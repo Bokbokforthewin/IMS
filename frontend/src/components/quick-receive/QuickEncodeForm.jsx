@@ -1,27 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Zap, Save, PackageCheck, Layers, DollarSign, Calendar as CalendarIcon, 
-  Globe, ShieldCheck, Tag, AlignLeft, Scale 
-} from 'lucide-react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { Zap, Save, PackageCheck, Layers, ShieldCheck } from 'lucide-react';
 import {
-  Field, FieldLabel, FieldDescription, FieldGroup, FieldSet, FieldLegend,
+  Field, FieldLabel, FieldGroup, FieldSet, FieldLegend,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from '@/components/ui/input-group';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
@@ -29,144 +14,30 @@ import SerialNumberScanner from '../receive/SerialNumberScanner.jsx';
 import ItemPickerDialog from '@/components/ItemPickerDialog.jsx';
 import QuickReceiveBundleForm from './QuickReceiveBundleForm.jsx';
 import ImageCaptureInput from '@/components/ImageCaptureInput.jsx';
-import api from "@/api/client";
+import ArrivalDatePicker from '../receive/ArrivalDatePicker.jsx';
 import { Textarea } from '../ui/textarea.jsx';
-
-// --- Date Helpers ---
-function formatDateDisplay(date) {
-  if (!date || isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
-function formatISO(date) {
-  if (!date || isNaN(date.getTime())) return '';
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function parseISO(isoString) {
-  if (!isoString) return undefined;
-  const [y, m, d] = isoString.split('-').map(Number);
-  if (y && m && d) return new Date(y, m - 1, d);
-  const date = new Date(isoString);
-  return isNaN(date.getTime()) ? undefined : date;
-}
-
-function isValidDate(date) {
-  return !!date && !isNaN(date.getTime());
-}
-
-// --- DatePicker Component using Shadcn InputGroup + Popover + Calendar ---
-function ArrivalDatePicker({ value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const currentDate = parseISO(value);
-  const [month, setMonth] = useState(currentDate || new Date());
-  const [inputValue, setInputValue] = useState(formatDateDisplay(currentDate));
-
-  useEffect(() => {
-    const parsed = parseISO(value);
-    setInputValue(formatDateDisplay(parsed));
-    if (parsed) setMonth(parsed);
-  }, [value]);
-
-  const handleInputChange = (e) => {
-    const rawVal = e.target.value;
-    setInputValue(rawVal);
-    const parsed = new Date(rawVal);
-    if (isValidDate(parsed)) {
-      onChange(formatISO(parsed));
-      setMonth(parsed);
-    }
-  };
-
-  const handleSelectDate = (selectedDate) => {
-    if (selectedDate) {
-      onChange(formatISO(selectedDate));
-      setInputValue(formatDateDisplay(selectedDate));
-    } else {
-      onChange('');
-      setInputValue('');
-    }
-    setOpen(false);
-  };
-
-  return (
-    <InputGroup className="mt-1.5 w-full">
-      <InputGroupInput
-        id="arrival_date"
-        value={inputValue}
-        placeholder="e.g., June 01, 2026"
-        onChange={handleInputChange}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-        required
-      />
-      <InputGroupAddon align="inline-end">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={
-              <InputGroupButton
-                id="date-picker-trigger"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Select arrival date"
-                type="button"
-              >
-                <CalendarIcon className="size-4 text-muted-foreground" />
-                <span className="sr-only">Select arrival date</span>
-              </InputGroupButton>
-            }
-          />
-          <PopoverContent
-            className="w-auto overflow-hidden p-0 border border-border bg-card"
-            align="end"
-            alignOffset={-8}
-            sideOffset={10}
-          >
-            <Calendar
-              mode="single"
-              selected={currentDate}
-              month={month}
-              onMonthChange={setMonth}
-              onSelect={handleSelectDate}
-            />
-          </PopoverContent>
-        </Popover>
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
+import api from '@/api/client';
 
 function emptyForm() {
   return {
     item_mode: 'new',
     item_id: '',
     category_id: '',
-    name: '', 
-    brand: '', 
-    specifications: '', 
+    name: '',
+    brand: '',
+    specifications: '',
     type: '',
-    unit_of_measure: '', 
-    reorder_level: '5', 
+    unit_of_measure: '',
+    reorder_level: '5',
     tracking_type: 'consumable',
     estimated_useful_life: '',
-    unit_cost: '', 
-    arrival_date: '', 
+    unit_cost: '',
+    arrival_date: '',
     quantity: '',
     has_property_number: false,
     has_serial_number: true,
-    model: '', 
-    manufacturer_name: '', 
+    model: '',
+    manufacturer_name: '',
     country_of_origin: '',
     image: null,
   };
@@ -174,49 +45,76 @@ function emptyForm() {
 
 export default function QuickEncodeForm({ categories, items, handleApiCall }) {
   const [receiveMode, setReceiveMode] = useState('single');
-  const [form, setForm] = useState(emptyForm());
+  const [form, setForm] = useState(emptyForm);
   const [serials, setSerials] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
-  const existingItem = (items || []).find((i) => String(i.id) === String(form.item_id));
+  const itemsById = useMemo(() => {
+    const map = new Map();
+    for (const item of items || []) {
+      map.set(String(item.id), item);
+    }
+    return map;
+  }, [items]);
+
+  const existingItem = form.item_mode === 'existing' ? itemsById.get(String(form.item_id)) : null;
   const trackingType = form.item_mode === 'existing'
     ? existingItem?.tracking_type
     : form.tracking_type;
   const isAsset = trackingType === 'asset';
   const quantity = Number(form.quantity) || 0;
 
-  useEffect(() => { 
-    setSerials([]); 
-  }, [form.quantity, form.item_id, form.item_mode, form.has_serial_number]);
+  const categoryOptions = useMemo(
+    () => (categories || []).map((c) => ({ value: String(c.id), label: c.name })),
+    [categories]
+  );
 
-  const categoryOptions = (categories || []).map((c) => ({ value: String(c.id), label: c.name }));
+  const update = useCallback((patch, { resetSerials = false } = {}) => {
+    setFormError('');
+    setForm((prev) => ({ ...prev, ...patch }));
+    if (resetSerials) {
+      setSerials([]);
+    }
+  }, []);
 
-  const update = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const resetAll = useCallback(() => {
+    setForm(emptyForm());
+    setSerials([]);
+    setFormError('');
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (form.item_mode === 'new' && !form.category_id) return;
-    if (form.item_mode === 'existing' && !form.item_id) return;
-    
-    if (isAsset && form.has_serial_number && serials.length !== quantity) return;
+    setFormError('');
+
+    if (form.item_mode === 'new' && !form.category_id) {
+      setFormError('Please select a category for the new item.');
+      return;
+    }
+    if (form.item_mode === 'existing' && !form.item_id) {
+      setFormError('Please select an existing catalog item.');
+      return;
+    }
+    if (isAsset && form.has_serial_number && serials.length !== quantity) {
+      setFormError(`Please enter all ${quantity} serial number(s) before submitting.`);
+      return;
+    }
 
     setSubmitting(true);
 
     const formData = new FormData();
     formData.append('item_mode', form.item_mode);
-    
+
     if (form.item_mode === 'existing') {
       formData.append('item_id', form.item_id);
-    }
-    
-    if (form.item_mode === 'new') {
+    } else {
       formData.append('category_id', form.category_id);
       formData.append('name', form.name);
       formData.append('unit_of_measure', form.unit_of_measure);
       formData.append('tracking_type', form.tracking_type);
-      formData.append('reorder_level', Number(form.reorder_level));
-      
-      // FIX 1: Only append image if it is a valid File object
+      formData.append('reorder_level', String(Number(form.reorder_level)));
+
       if (form.image instanceof File) {
         formData.append('image', form.image);
       }
@@ -226,7 +124,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
     if (form.specifications) formData.append('specifications', form.specifications);
     if (form.type) formData.append('type', form.type);
     if (form.estimated_useful_life) formData.append('estimated_useful_life', form.estimated_useful_life);
-    
+
     formData.append('unit_cost', form.unit_cost);
     if (form.arrival_date) formData.append('arrival_date', form.arrival_date);
     formData.append('quantity', form.quantity);
@@ -237,40 +135,34 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
       if (form.model) formData.append('model', form.model);
       if (form.manufacturer_name) formData.append('manufacturer_name', form.manufacturer_name);
       if (form.country_of_origin) formData.append('country_of_origin', form.country_of_origin);
-      
+
       if (form.has_serial_number) {
         serials.forEach((sn, idx) => formData.append(`serial_numbers[${idx}]`, sn));
       }
     }
 
-    // FIX 2: Ensure route matches `/v1/quick-receive`
     const endpoint = '/v1/quick-receive';
 
     if (typeof handleApiCall === 'function') {
-      handleApiCall(endpoint, formData, () => {
-        setForm(emptyForm());
-        setSerials([]);
-      }, 'POST').finally(() => setSubmitting(false));
+      handleApiCall(endpoint, formData, resetAll, 'POST').finally(() => setSubmitting(false));
     } else {
       api.post(endpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
       })
-      .then(() => {
-        setForm(emptyForm());
-        setSerials([]);
-      })
-      .catch((err) => {
-        if (err.response?.status === 422) {
-          console.error("Laravel Validation Errors:", err.response.data.errors);
-        }
-      })
-      .finally(() => setSubmitting(false));
+        .then(resetAll)
+        .catch((err) => {
+          const message =
+            err.response?.data?.message ||
+            err.response?.data?.error ||
+            'Unable to save receiving entry. Please check your inputs.';
+          setFormError(message);
+        })
+        .finally(() => setSubmitting(false));
     }
   };
 
   return (
     <div className="space-y-6 min-w-0 w-full">
-      {/* Receiving Mode Toggle Card */}
       <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex items-center gap-2 border-b border-border pb-3">
           <Zap className="h-4 w-4 text-primary shrink-0" />
@@ -326,20 +218,18 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
         />
       ) : (
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-          {/* Section Task Header */}
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <PackageCheck className="h-4 w-4 text-primary shrink-0" />
-            <h3 className="text-s font-semibold tracking-wider uppercase text-muted-foreground">
+            <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
               Item Encoding
             </h3>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Catalog Mode Selection & Information */}
             <FieldSet className="space-y-4">
               <RadioGroup
                 value={form.item_mode}
-                onValueChange={(v) => update({ item_mode: v, item_id: '', category_id: '' })}
+                onValueChange={(v) => update({ item_mode: v, item_id: '', category_id: '' }, { resetSerials: true })}
                 className="flex flex-col sm:flex-row gap-3 sm:gap-6 border-b border-border/60 pb-4"
               >
                 <Field orientation="horizontal" className="space-x-2">
@@ -366,7 +256,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                       items={items}
                       categories={categories}
                       value={form.item_id}
-                      onSelect={(item) => update({ item_id: String(item.id) })}
+                      onSelect={(item) => update({ item_id: String(item.id) }, { resetSerials: true })}
                     />
                   </div>
                 </Field>
@@ -376,8 +266,14 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                     <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                       Category <span className="text-destructive">*</span>
                     </FieldLabel>
-                    <Select items={categoryOptions} value={form.category_id} onValueChange={(v) => update({ category_id: v })}>
-                      <SelectTrigger className="w-full mt-1.5 bg-card border-border"><SelectValue placeholder="Select Equipment Category..." /></SelectTrigger>
+                    <Select
+                      items={categoryOptions}
+                      value={form.category_id}
+                      onValueChange={(v) => update({ category_id: v })}
+                    >
+                      <SelectTrigger className="w-full mt-1.5 bg-card border-border">
+                        <SelectValue placeholder="Select Equipment Category..." />
+                      </SelectTrigger>
                       <SelectContent className="border-border z-50">
                         <SelectGroup>
                           {categoryOptions.map((opt) => (
@@ -416,7 +312,8 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field>
-                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">                        Specifications
+                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        Specifications
                       </FieldLabel>
                       <Textarea
                         placeholder="Bluetooth 5.0, Rechargeable"
@@ -445,7 +342,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                     </FieldLabel>
                     <RadioGroup
                       value={form.tracking_type}
-                      onValueChange={(v) => update({ tracking_type: v })}
+                      onValueChange={(v) => update({ tracking_type: v }, { resetSerials: true })}
                       className="flex flex-row gap-6 pt-1"
                     >
                       <Field orientation="horizontal" className="space-x-2">
@@ -463,7 +360,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                     </RadioGroup>
                   </Field>
 
-                  {/* Image Capture & Upload Field */}
                   <ImageCaptureInput
                     onImageSelected={(file) => update({ image: file })}
                   />
@@ -504,7 +400,6 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
               )}
             </FieldSet>
 
-            {/* Receiving Details Section */}
             <FieldSet className="space-y-4 pt-2 border-t border-border">
               <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <Layers className="w-4 h-4 text-primary shrink-0" />
@@ -535,6 +430,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                     <ArrivalDatePicker
                       value={form.arrival_date}
                       onChange={(dateStr) => update({ arrival_date: dateStr })}
+                      required
                     />
                   </Field>
                   <Field>
@@ -547,7 +443,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                       required
                       placeholder="10"
                       value={form.quantity}
-                      onChange={(e) => update({ quantity: e.target.value })}
+                      onChange={(e) => update({ quantity: e.target.value }, { resetSerials: true })}
                       className="mt-1.5 w-full bg-card border-border"
                     />
                   </Field>
@@ -578,7 +474,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                           <div className="flex items-center gap-3">
                             <Switch
                               checked={form.has_serial_number}
-                              onCheckedChange={(c) => update({ has_serial_number: c })}
+                              onCheckedChange={(c) => update({ has_serial_number: c }, { resetSerials: true })}
                             />
                             <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
                               Scan Serial Number
@@ -637,9 +533,15 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
               </FieldGroup>
             </FieldSet>
 
+            {formError && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {formError}
+              </p>
+            )}
+
             <div className="pt-2">
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2"
                 disabled={submitting || (isAsset && form.has_serial_number && serials.length !== quantity)}
               >

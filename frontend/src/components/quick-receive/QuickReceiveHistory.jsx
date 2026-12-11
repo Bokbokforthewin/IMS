@@ -14,12 +14,10 @@ export default function QuickReceiveHistory({ refreshKey }) {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [expandedKeys, setExpandedKeys] = useState(() => new Set());
 
-  // Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState(undefined);
 
-  // Modal States
   const [editingRow, setEditingRow] = useState(null);
   const [editMode, setEditMode] = useState('single');
   const [editTargetIds, setEditTargetIds] = useState([]);
@@ -55,16 +53,16 @@ export default function QuickReceiveHistory({ refreshKey }) {
     fetchHistory();
   }, [fetchHistory, refreshKey]);
 
-  const toggleExpand = (key) => {
+  const toggleExpand = useCallback((key) => {
     setExpandedKeys((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-  };
+  }, []);
 
-  const openSharedEdit = (e, group) => {
+  const openSharedEdit = useCallback((e, group) => {
     e.stopPropagation();
     const matchingIds = group.allRows
       .filter((r) => r.type === group.primary.type)
@@ -73,88 +71,100 @@ export default function QuickReceiveHistory({ refreshKey }) {
     setEditMode('shared');
     setEditTargetIds(matchingIds);
     setIsEditOpen(true);
-  };
+  }, []);
 
-  const openSingleEdit = (e, row) => {
+  const openSingleEdit = useCallback((e, row) => {
     e.stopPropagation();
     setEditingRow(row);
     setEditMode('single');
     setEditTargetIds([row.id]);
     setIsEditOpen(true);
-  };
+  }, []);
 
-  const openDelete = (e, row) => {
+  const openDelete = useCallback((e, row) => {
     e.stopPropagation();
     setDeletingRow(row);
     setIsDeleteOpen(true);
-  };
+  }, []);
 
-  const openSingleDetails = (e, row, index) => {
+  const openSingleDetails = useCallback((e, row, index) => {
     e.stopPropagation();
     setDetailsTitle(`${row.item_name} (#${index + 1})`);
     setDetailsRows([row]);
     setIsDetailsOpen(true);
-  };
+  }, []);
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     setSearchQuery('');
     setTypeFilter('ALL');
     setDateRange(undefined);
-  };
+  }, []);
 
-  const grouped = useMemo(() => groupHistory(history), [history]);
+  const indexedGroups = useMemo(() => {
+    return groupHistory(history).map((group) => {
+      const { allRows, primary } = group;
+      const rowDateStr = primary.received_at || primary.created_at;
+      const parsedPrimaryTime = rowDateStr ? new Date(rowDateStr).getTime() : NaN;
+
+      const searchableBlob = allRows
+        .map((row) => {
+          const formattedDate = row.received_at
+            ? new Date(row.received_at).toLocaleDateString()
+            : '';
+          return [
+            row.item_name,
+            row.item_code,
+            row.reference_no,
+            row.property_number,
+            row.serial_number,
+            row.model,
+            row.manufacturer_name,
+            formattedDate,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+        })
+        .join(' ');
+
+      return {
+        ...group,
+        _primaryTime: Number.isNaN(parsedPrimaryTime) ? null : parsedPrimaryTime,
+        _searchableBlob: searchableBlob,
+      };
+    });
+  }, [history]);
 
   const filteredGrouped = useMemo(() => {
-    return grouped.filter((group) => {
-      const { allRows, primary } = group;
+    const startMs = dateRange?.from
+      ? new Date(dateRange.from).setHours(0, 0, 0, 0)
+      : null;
+    const endMs = dateRange?.to
+      ? new Date(dateRange.to).setHours(23, 59, 59, 999)
+      : null;
+    const normalizedQuery = searchQuery.trim().toLowerCase();
 
+    return indexedGroups.filter((group) => {
       if (typeFilter !== 'ALL') {
-        const matchesType = allRows.some((row) =>
+        const matchesType = group.allRows.some((row) =>
           typeFilter === 'Asset' ? row.type === 'Asset' : row.type !== 'Asset'
         );
         if (!matchesType) return false;
       }
 
-      if (dateRange?.from || dateRange?.to) {
-        const rowDateStr = primary.received_at || primary.created_at;
-        if (!rowDateStr) return false;
-        const itemDate = new Date(rowDateStr);
-
-        if (dateRange.from) {
-          const start = new Date(dateRange.from);
-          start.setHours(0, 0, 0, 0);
-          if (itemDate < start) return false;
-        }
-
-        if (dateRange.to) {
-          const end = new Date(dateRange.to);
-          end.setHours(23, 59, 59, 999);
-          if (itemDate > end) return false;
-        }
+      if (startMs !== null || endMs !== null) {
+        if (group._primaryTime === null) return false;
+        if (startMs !== null && group._primaryTime < startMs) return false;
+        if (endMs !== null && group._primaryTime > endMs) return false;
       }
 
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        return allRows.some((row) => {
-          const formattedDate = row.received_at
-            ? new Date(row.received_at).toLocaleDateString()
-            : '';
-          return (
-            row.item_name?.toLowerCase().includes(query) ||
-            row.item_code?.toLowerCase().includes(query) ||
-            row.reference_no?.toLowerCase().includes(query) ||
-            row.property_number?.toLowerCase().includes(query) ||
-            row.serial_number?.toLowerCase().includes(query) ||
-            row.model?.toLowerCase().includes(query) ||
-            row.manufacturer_name?.toLowerCase().includes(query) ||
-            formattedDate.toLowerCase().includes(query)
-          );
-        });
+      if (normalizedQuery && !group._searchableBlob.includes(normalizedQuery)) {
+        return false;
       }
 
       return true;
     });
-  }, [grouped, typeFilter, dateRange, searchQuery]);
+  }, [indexedGroups, typeFilter, dateRange, searchQuery]);
 
   const hasActiveFilters = Boolean(
     searchQuery || typeFilter !== 'ALL' || dateRange?.from || dateRange?.to
@@ -162,7 +172,6 @@ export default function QuickReceiveHistory({ refreshKey }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-primary" />
@@ -183,7 +192,6 @@ export default function QuickReceiveHistory({ refreshKey }) {
         )}
       </div>
 
-      {/* Filter Toolbar */}
       <HistoryFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -199,13 +207,13 @@ export default function QuickReceiveHistory({ refreshKey }) {
         </div>
       )}
 
-      {!loadingHistory && grouped.length === 0 && (
+      {!loadingHistory && indexedGroups.length === 0 && (
         <div className="py-12 text-center text-xs text-muted-foreground">
           No received records found.
         </div>
       )}
 
-      {!loadingHistory && grouped.length > 0 && filteredGrouped.length === 0 && (
+      {!loadingHistory && indexedGroups.length > 0 && filteredGrouped.length === 0 && (
         <div className="flex flex-col h-36 items-center justify-center text-center text-xs text-muted-foreground gap-3 border border-dashed border-border rounded-lg bg-muted/20">
           <span>No records match your selected filter criteria.</span>
           <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-8">

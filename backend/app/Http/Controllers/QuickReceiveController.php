@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\StockBatch;
 use App\Models\SerializedAsset;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -18,25 +19,38 @@ use Illuminate\Support\Facades\Storage;
 class QuickReceiveController extends Controller
 {
     /**
-     * Helper method to generate the PPE number following the system pattern:
-     * Format: YEAR-SUB_MAJOR-GL-SEQUENCE(4 digits)-NIR CHD
+     * Resolve the starting sequence number for PPE numbers once per (category, year)
+     * so we avoid running repeated database queries inside unit-creation loops.
      */
-    private function generatePpeNumber(Category $category, string $year): string
+    private function resolveStartingPpeSequence(Category $category, string $year): int
     {
         $subMajor = $category->sub_major_account_code ?? '05';
         $glCode = $category->gl_account_code ?? '03';
-
         $prefixPattern = sprintf('%s-%s-%s-', $year, $subMajor, $glCode);
 
-        $last = SerializedAsset::where('ppe_number', 'LIKE', $prefixPattern . '%')->orderBy('id', 'desc')->first();
-        $seq = 1;
+        $last = SerializedAsset::where('ppe_number', 'LIKE', $prefixPattern . '%')
+            ->orderBy('id', 'desc')
+            ->lockForUpdate()
+            ->first();
 
         if ($last && $last->ppe_number) {
             $parts = explode('-', $last->ppe_number);
             if (isset($parts[3]) && is_numeric($parts[3])) {
-                $seq = intval($parts[3]) + 1;
+                return intval($parts[3]) + 1;
             }
         }
+
+        return 1;
+    }
+
+    /**
+     * Format a single PPE candidate and advance the sequence only if already taken.
+     */
+    private function claimNextPpeNumber(Category $category, string $year, int &$seq): string
+    {
+        $subMajor = $category->sub_major_account_code ?? '05';
+        $glCode = $category->gl_account_code ?? '03';
+        $prefixPattern = sprintf('%s-%s-%s-', $year, $subMajor, $glCode);
 
         do {
             $candidate = sprintf('%s%04d-NIR CHD', $prefixPattern, $seq);
@@ -76,38 +90,43 @@ class QuickReceiveController extends Controller
 
         if ($trackingType === 'asset') {
             $hasSerial = filter_var($request->input('has_serial_number', true), FILTER_VALIDATE_BOOLEAN);
+            $qty = (int) $envelope['quantity'];
 
+            // Enforce matching count, uniqueness within payload, and uniqueness in DB when scanning serials
             $assetFields = $request->validate([
                 'has_property_number' => 'required|boolean',
                 'has_serial_number' => 'nullable|boolean',
                 'serial_numbers' => $hasSerial
-                    ? 'nullable|array'
+                    ? "required|array|size:{$qty}"
                     : 'nullable|array',
-                'serial_numbers.*' => 'nullable|string|max:255',
+                'serial_numbers.*' => 'nullable|string|max:255|distinct|unique:serialized_assets,serial_number',
                 'model' => 'nullable|string|max:255',
                 'manufacturer_name' => 'nullable|string|max:255',
                 'country_of_origin' => 'nullable|string|max:255',
             ]);
-            
+
             $assetFields['has_serial_number'] = $hasSerial;
         }
 
-        $arrivalDate = $envelope['arrival_date'] ?? date('Y-m-d');
-        $year = date('Y', strtotime($arrivalDate));
-        $month = date('m', strtotime($arrivalDate));
-        $day = date('d', strtotime($arrivalDate));
+        // Parse arrival date via Carbon for consistent year/month/day extraction
+        $parsedDate = !empty($envelope['arrival_date'])
+            ? Carbon::parse($envelope['arrival_date'])
+            : Carbon::now();
+        $arrivalDate = $parsedDate->toDateString();
+        $year = $parsedDate->format('Y');
+        $month = $parsedDate->format('m');
+        $day = $parsedDate->format('d');
 
         $uploadedImagePath = null;
 
         try {
             return DB::transaction(function () use ($request, $envelope, $assetFields, $item, $trackingType, $year, $month, $day, $arrivalDate, &$uploadedImagePath) {
-
-                $reorderLevel = ($trackingType === 'consumable') 
-                    ? ($envelope['reorder_level'] ?? 5) 
+                $reorderLevel = ($trackingType === 'consumable')
+                    ? ($envelope['reorder_level'] ?? 5)
                     : 1;
 
-                $estimatedUsefulLife = ($trackingType === 'asset') 
-                    ? ($envelope['estimated_useful_life'] ?? null) 
+                $estimatedUsefulLife = ($trackingType === 'asset')
+                    ? ($envelope['estimated_useful_life'] ?? null)
                     : null;
 
                 // --- Step 1: resolve or create the catalog item ---
@@ -138,7 +157,9 @@ class QuickReceiveController extends Controller
                     $lastBatch = StockBatch::whereYear('created_at', $year)
                         ->whereMonth('created_at', $month)
                         ->whereDay('created_at', $day)
-                        ->orderBy('id', 'desc')->lockForUpdate()->first();
+                        ->orderBy('id', 'desc')
+                        ->lockForUpdate()
+                        ->first();
 
                     $nextSeq = 1;
                     if ($lastBatch && $lastBatch->iar_number) {
@@ -163,16 +184,9 @@ class QuickReceiveController extends Controller
                 }
 
                 // --- Asset branch ---
-                $nextSeq = 1;
-                if ($assetFields['has_property_number'] ?? false) {
-                    $lastProperty = SerializedAsset::whereNotNull('property_number')
-                        ->whereYear('created_at', $year)
-                        ->orderBy('id', 'desc')->lockForUpdate()->first();
-                    if ($lastProperty && $lastProperty->property_number) {
-                        $parts = explode('-', $lastProperty->property_number);
-                        $nextSeq = intval(end($parts)) + 1;
-                    }
-                }
+                $nextPropertySeq = $this->nextPropertySequence((bool) ($assetFields['has_property_number'] ?? false), $year);
+                // Fetch starting PPE sequence once before looping over units
+                $nextPpeSeq = $this->resolveStartingPpeSequence($item->category, $year);
 
                 $createdAssets = [];
                 $quantity = (int) $envelope['quantity'];
@@ -182,12 +196,12 @@ class QuickReceiveController extends Controller
                 for ($i = 0; $i < $quantity; $i++) {
                     $propertyNumber = null;
                     if ($assetFields['has_property_number'] ?? false) {
-                        $propertyNumber = sprintf("DOH NIR-%s-%04d", $year, $nextSeq);
-                        $nextSeq++;
+                        $propertyNumber = sprintf("DOH NIR-%s-%04d", $year, $nextPropertySeq);
+                        $nextPropertySeq++;
                     }
 
                     $serial = $hasSerials ? ($serialList[$i] ?? null) : null;
-                    $ppeNumber = $this->generatePpeNumber($item->category, $year);
+                    $ppeNumber = $this->claimNextPpeNumber($item->category, $year, $nextPpeSeq);
 
                     $createdAssets[] = SerializedAsset::create([
                         'item_id' => $item->id,
@@ -214,18 +228,26 @@ class QuickReceiveController extends Controller
                 ], 201);
             });
         } catch (\Exception $e) {
-            if ($uploadedImagePath && Storage::disk('public')->exists($uploadedImagePath)) {
-                Storage::disk('public')->delete($uploadedImagePath);
+            // Clean up uploaded file safely without masking the original failure
+            if ($uploadedImagePath) {
+                try {
+                    if (Storage::disk('public')->exists($uploadedImagePath)) {
+                        Storage::disk('public')->delete($uploadedImagePath);
+                    }
+                } catch (\Throwable $cleanupEx) {
+                    Log::warning('Failed to remove uploaded image after error: ' . $cleanupEx->getMessage());
+                }
             }
 
+            // Log full details internally; return a generic message to prevent internal data leaks
             Log::error('Quick receive failed: ' . $e->getMessage());
-            return response()->json(['error' => 'Failed to process: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Failed to process receiving entry.'], 500);
         }
     }
 
     private function generateItemCode(Category $category): string
     {
-        $year = date('Y');
+        $year = Carbon::now()->format('Y');
 
         $cleanedName = preg_replace('/[^a-zA-Z]/', '', $category->name);
         $catPrefix = strtoupper(substr($cleanedName, 0, 3));
@@ -291,12 +313,12 @@ class QuickReceiveController extends Controller
             'peripherals.*.image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
-        $sets = $validated['sets'];
+        $sets = (int) $validated['sets'];
         $mainHasSerial = $request->boolean('main.has_serial_number', true);
 
         $serialRules = $request->validate([
-            'main.serial_numbers' => $mainHasSerial 
-                ? 'required|array|size:' . $sets 
+            'main.serial_numbers' => $mainHasSerial
+                ? 'required|array|size:' . $sets
                 : 'nullable|array',
             'main.serial_numbers.*' => 'nullable|string|max:255|distinct|unique:serialized_assets,serial_number',
             'peripherals.*.serial_numbers' => 'nullable|array',
@@ -309,8 +331,10 @@ class QuickReceiveController extends Controller
             ], 422);
         }
 
-        $arrivalDate = $validated['arrival_date'] ?? date('Y-m-d');
-        $year = date('Y', strtotime($arrivalDate));
+        $parsedDate = !empty($validated['arrival_date'])
+            ? Carbon::parse($validated['arrival_date'])
+            : Carbon::now();
+        $year = $parsedDate->format('Y');
 
         $newlyUploadedPaths = [];
 
@@ -320,7 +344,9 @@ class QuickReceiveController extends Controller
                 $mainFile = $request->file('main.image');
                 $mainItem = $this->resolveItem($mainInput, $mainFile, $newlyUploadedPaths);
 
-                $mainSeq = $this->nextPropertySequence($mainInput['has_property_number'], $year);
+                $mainSeq = $this->nextPropertySequence((bool) $mainInput['has_property_number'], $year);
+                // Resolve starting PPE sequence once for the main item
+                $mainPpeSeq = $this->resolveStartingPpeSequence($mainItem->category, $year);
                 $createdMain = [];
 
                 for ($i = 0; $i < $sets; $i++) {
@@ -331,7 +357,7 @@ class QuickReceiveController extends Controller
                     }
 
                     $serial = $mainHasSerial ? ($serialRules['main']['serial_numbers'][$i] ?? null) : null;
-                    $ppeNumber = $this->generatePpeNumber($mainItem->category, $year);
+                    $ppeNumber = $this->claimNextPpeNumber($mainItem->category, $year, $mainPpeSeq);
 
                     $createdMain[] = SerializedAsset::create([
                         'item_id' => $mainItem->id,
@@ -346,7 +372,7 @@ class QuickReceiveController extends Controller
                         'quantity_on_hand' => 1,
                     ]);
                 }
-                
+
                 if (!empty($mainInput['estimated_useful_life'])) {
                     $mainItem->update(['estimated_useful_life' => $mainInput['estimated_useful_life']]);
                 }
@@ -358,7 +384,9 @@ class QuickReceiveController extends Controller
                     $pHasSerial = $peripheralInput['has_serial_number'] ?? true;
                     $peripheralSerials = $serialRules['peripherals'][$pIndex]['serial_numbers'] ?? [];
 
-                    $pSeq = $this->nextPropertySequence($peripheralInput['has_property_number'], $year);
+                    $pSeq = $this->nextPropertySequence((bool) $peripheralInput['has_property_number'], $year);
+                    // Resolve starting PPE sequence once for this peripheral component
+                    $pPpeSeq = $this->resolveStartingPpeSequence($peripheralItem->category, $year);
 
                     for ($i = 0; $i < $sets; $i++) {
                         $propertyNumber = null;
@@ -368,7 +396,7 @@ class QuickReceiveController extends Controller
                         }
 
                         $pSerial = $pHasSerial ? ($peripheralSerials[$i] ?? null) : null;
-                        $ppeNumber = $this->generatePpeNumber($peripheralItem->category, $year);
+                        $ppeNumber = $this->claimNextPpeNumber($peripheralItem->category, $year, $pPpeSeq);
 
                         $createdPeripherals[] = SerializedAsset::create([
                             'item_id' => $peripheralItem->id,
@@ -397,13 +425,18 @@ class QuickReceiveController extends Controller
             });
         } catch (\Exception $e) {
             foreach ($newlyUploadedPaths as $path) {
-                if (Storage::disk('public')->exists($path)) {
-                    Storage::disk('public')->delete($path);
+                try {
+                    if (Storage::disk('public')->exists($path)) {
+                        Storage::disk('public')->delete($path);
+                    }
+                } catch (\Throwable $cleanupEx) {
+                    Log::warning('Failed to remove bundle image after error: ' . $cleanupEx->getMessage());
                 }
             }
 
+            // Log full details internally; return a generic message to prevent internal data leaks
             Log::error('Quick receive bundle failed: ' . $e->getMessage());
-            return response()->json(['error' => 'Failed to process bundle: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Failed to process bundle delivery.'], 500);
         }
     }
 
@@ -445,7 +478,9 @@ class QuickReceiveController extends Controller
 
         $lastProperty = SerializedAsset::whereNotNull('property_number')
             ->whereYear('created_at', $year)
-            ->orderBy('id', 'desc')->lockForUpdate()->first();
+            ->orderBy('id', 'desc')
+            ->lockForUpdate()
+            ->first();
 
         if ($lastProperty && $lastProperty->property_number) {
             $parts = explode('-', $lastProperty->property_number);
