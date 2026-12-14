@@ -232,13 +232,13 @@ class AccountabilityExcelService
         // Entity Name moved down to Row 5
         $sheet->setCellValue('A5', 'Entity Name:');
         $sheet->mergeCells('B5:F5');
-        $sheet->setCellValue('B5', 'Management Support Division ICTU');
+        $sheet->setCellValue('B5', $receipt->entity_name ?? '');
 
         // Fund Cluster moved down to Row 6 (leveled with PAR No), bold + red font
         $sheet->setCellValue('A6', 'Fund Cluster:');
         $sheet->mergeCells('B6:D6');
-        $sheet->setCellValue('B6', 'Fund');
-        $sheet->getStyle('B6')->getFont()->setBold(true)->getColor()->setARGB('FFFF0000');
+        $sheet->setCellValue('B6', $receipt->fund_source ?? '');
+        $sheet->getStyle('B6')->getFont()->setBold(true);
 
         // P.O. No removed; PAR No remains on Row 6
         $sheet->setCellValue('E6', 'PAR No:');
@@ -440,13 +440,13 @@ class AccountabilityExcelService
         // Entity Name moved down to Row 6
         $sheet->setCellValue('A6', 'Entity Name:');
         $sheet->mergeCells('B6:G6');
-        $sheet->setCellValue('B6', 'Management Support Division ICTU');
+        $sheet->setCellValue('B6', $receipt->entity_name ?? '');
 
         // Fund Cluster moved down to Row 7 (leveled with NIR ICS No), bold + red font
         $sheet->setCellValue('A7', 'Fund Cluster:');
         $sheet->mergeCells('B7:E7');
-        $sheet->setCellValue('B7', 'Fund');
-        $sheet->getStyle('B7')->getFont()->setBold(true)->getColor()->setARGB('FFFF0000');
+        $sheet->setCellValue('B7', $receipt->fund_source ?? '');
+        $sheet->getStyle('B7')->getFont()->setBold(true);
 
         // P.O. No removed; NIR ICS No remains on Row 7
         $sheet->setCellValue('F7', 'NIR ICS No:');

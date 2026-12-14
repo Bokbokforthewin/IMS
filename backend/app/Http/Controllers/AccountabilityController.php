@@ -331,6 +331,11 @@ class AccountabilityController extends Controller
      */
     public function downloadExcel(int $id, Request $request, AccountabilityExcelService $excelService)
     {
+        $validated = $request->validate([
+            'entity_name' => 'sometimes|required|string|max:255',
+            'fund_source' => 'sometimes|required|string|max:255',
+        ]);
+
         $user = $request->user();
 
         $receipt = AccountabilityReceipt::with([
@@ -342,6 +347,11 @@ class AccountabilityController extends Controller
         ])
         ->applyDataScope($user)
         ->findOrFail($id);
+
+        if (!empty($validated)) {
+            $receipt->update($validated);
+            $receipt->refresh();
+        }
 
         return $excelService->generate($receipt);
     }

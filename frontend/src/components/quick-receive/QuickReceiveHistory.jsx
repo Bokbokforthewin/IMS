@@ -33,7 +33,7 @@ export default function QuickReceiveHistory({ refreshKey }) {
   const fetchHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
-      const res = await api.get('/v1/inventory/received-history?per_page=50');
+      const res = await api.get('/v1/inventory/received-history?per_page=all');
       const payload = res.data;
       const dataList = Array.isArray(payload)
         ? payload

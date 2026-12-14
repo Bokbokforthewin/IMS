@@ -46,6 +46,7 @@ import EditDetailsModal, {
   getUserUnit,
   formatUserLabel,
 } from './EditDetailsModal';
+import ExcelModal from './ExcelModal';
 
 function groupLines(lines) {
   const byPropertyNumber = {};
@@ -157,6 +158,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
   const [receipts, setReceipts] = useState([]);
   const [users, setUsers] = useState([]);
   const [editingReceiptContext, setEditingReceiptContext] = useState(null);
+  const [excelReceipt, setExcelReceipt] = useState(null);
   const [openMenuReceiptId, setOpenMenuReceiptId] = useState(null);
   const [activeDetails, setActiveDetails] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -248,13 +250,16 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
     }
   };
 
-  const handleDownload = async (receiptId, documentNumber) => {
+  const handleDownload = async (values) => {
+    if (!excelReceipt) return;
+    const { id: receiptId, document_number: documentNumber } = excelReceipt;
     const key = `excel_${receiptId}`;
     startLoading(key);
 
     try {
-      const response = await api.get(
+      const response = await api.post(
         `/v1/accountability/receipts/${receiptId}/download-excel`,
+        values,
         { responseType: 'blob' }
       );
 
@@ -266,6 +271,8 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExcelReceipt(null);
+      await fetchReceipts();
     } catch (err) {
       console.error('Failed to download receipt:', err);
     } finally {
@@ -600,7 +607,7 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
                                   className="w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-success-text hover:bg-accent transition-colors text-left disabled:opacity-50"
                                   onClick={async () => {
                                     setOpenMenuReceiptId(null);
-                                    await handleDownload(rcpt.id, rcpt.document_number);
+                                    setExcelReceipt(rcpt);
                                   }}
                                 >
                                   {isExcelLoading ? (
@@ -1101,6 +1108,14 @@ export default function AccountabilityReceiptsTable({ refreshKey, onUpdated }) {
           onSaved={handleAfterSave}
         />
       )}
+
+      <ExcelModal
+        open={!!excelReceipt}
+        receipt={excelReceipt}
+        loading={!!loadingMap[`excel_${excelReceipt?.id}`]}
+        onCancel={() => setExcelReceipt(null)}
+        onDownload={handleDownload}
+      />
 
       <AccountabilityDetailsModal
         open={!!activeDetails}

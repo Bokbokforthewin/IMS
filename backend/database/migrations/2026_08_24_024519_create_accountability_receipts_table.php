@@ -18,6 +18,8 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade'); // recipient
             $table->foreignId('issued_by_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('received_mr_by_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('entity_name')->nullable();
+            $table->string('fund_source')->nullable();
             $table->date('date_issued');
             $table->text('remarks')->nullable();
             $table->timestamps();

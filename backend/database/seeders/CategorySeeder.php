@@ -117,6 +117,21 @@ class CategorySeeder extends Seeder
                 'created_at'               => now(),
                 'updated_at'               => now(),
             ],
+
+            // ==========================================
+            // DISASTER RESPONSE & RESCUE EQUIPMENT
+            // Sub-Major: 05 (Machinery & Equipment)
+            // PPE GL: 09 (10605090) | Semi-Exp GL: 08 (10405080)
+            // ==========================================
+            [
+                'name'                     => 'Disaster Response and Rescue Equipment',
+                'sub_major_account_code'   => '05',
+                'gl_account_code'          => '09', // 10605090 (Capitalized PPE >= 50k)
+                'semi_expendable_gl_code'  => '08', // 10405080 (Semi-Expendable < 50k)
+                'description'              => 'Official category for Emergency Hardhats, Fire Extinguishers, Spine Boards, Stretchers, Life Vests, and Rescue Gear.',
+                'created_at'               => now(),
+                'updated_at'               => now(),
+            ],
         ];
 
         DB::table('categories')->upsert(

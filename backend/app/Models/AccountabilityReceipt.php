@@ -10,7 +10,8 @@ class AccountabilityReceipt extends Model
 {
     protected $fillable = [
         'receipt_type', 'document_number', 'user_id',
-        'issued_by_id', 'received_mr_by_id', 'date_issued', 'remarks'
+        'issued_by_id', 'received_mr_by_id', 'date_issued', 'remarks',
+        'entity_name', 'fund_source'
     ];
 
     public function lines(): HasMany

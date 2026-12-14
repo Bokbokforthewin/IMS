@@ -331,13 +331,19 @@ class InventoryController extends Controller
 
     public function receivedHistory(Request $request)
     {
+        // Inside InventoryController::receivedHistory(Request $request)
         $request->validate([
             'type' => 'nullable|in:Consumable,Asset',
             'item_id' => 'nullable|exists:items,id',
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date',
-            'per_page' => 'nullable|integer|min:1|max:200',
+            'per_page' => 'nullable',
+            'all' => 'nullable|boolean',
         ]);
+
+        $rawPerPage = $request->input('per_page');
+        $fetchAll = $request->boolean('all') || $rawPerPage === 'all';
+        $perPage = $fetchAll ? null : max(1, min(5000, (int) ($rawPerPage ?? 50)));
 
         try {
             $type = $request->input('type');
@@ -432,20 +438,33 @@ class InventoryController extends Controller
 
             // --- Merge, sort, paginate manually ---
             $merged = $batches->concat($assets)
-                ->sortByDesc('received_at')
+                ->sortByDesc(function ($row) {
+                    $ts = $row['received_at'] ? \Illuminate\Support\Carbon::parse($row['received_at'])->timestamp : 0;
+                    return [$ts, (int) ($row['id'] ?? 0)];
+                })
                 ->values();
 
-            $page = (int) $request->input('page', 1);
             $total = $merged->count();
-            $items = $merged->slice(($page - 1) * $perPage, $perPage)->values();
+
+            if ($fetchAll || $perPage === null) {
+                $items = $merged;
+                $page = 1;
+                $lastPage = 1;
+                $effectivePerPage = $total ?: 1;
+            } else {
+                $page = max(1, (int) $request->input('page', 1));
+                $items = $merged->slice(($page - 1) * $perPage, $perPage)->values();
+                $lastPage = (int) ceil($total / $perPage) ?: 1;
+                $effectivePerPage = $perPage;
+            }
 
             return response()->json([
                 'data' => $items,
                 'meta' => [
                     'current_page' => $page,
-                    'per_page' => $perPage,
+                    'per_page' => $effectivePerPage,
                     'total' => $total,
-                    'last_page' => (int) ceil($total / $perPage) ?: 1,
+                    'last_page' => $lastPage,
                 ],
             ], 200);
         } catch (\Exception $e) {
