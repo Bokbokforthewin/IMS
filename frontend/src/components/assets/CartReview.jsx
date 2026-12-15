@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -93,11 +92,22 @@ export default function CartReview({
       remarks: deliveryDetails?.remarks || null,
     };
 
-    handleApiCall('/accountability/issue-asset', payload, (response) => {
-      if (onSuccess) {
-        onSuccess(response?.receipts || []);
-      }
-    }).finally(() => setSubmitting(false));
+    const callResult = handleApiCall(
+      '/accountability/issue-asset',
+      payload,
+      (response) => {
+        if (onSuccess) {
+          onSuccess(response?.receipts || []);
+        }
+      },
+      'POST'
+    );
+
+    if (callResult && typeof callResult.finally === 'function') {
+      callResult.finally(() => setSubmitting(false));
+    } else {
+      setSubmitting(false);
+    }
   };
 
   const renderGroup = (items, label, isPar) => {

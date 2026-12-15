@@ -13,6 +13,7 @@ import {
 import SerialNumberScanner from '../receive/SerialNumberScanner.jsx';
 import ItemPickerDialog from '@/components/ItemPickerDialog.jsx';
 import QuickReceiveBundleForm from './QuickReceiveBundleForm.jsx';
+import PostReceiveAllocationPanel from './PostReceiveAllocationPanel.jsx';
 import ImageCaptureInput from '@/components/ImageCaptureInput.jsx';
 import ArrivalDatePicker from '../receive/ArrivalDatePicker.jsx';
 import { Textarea } from '../ui/textarea.jsx';
@@ -43,12 +44,13 @@ function emptyForm() {
   };
 }
 
-export default function QuickEncodeForm({ categories, items, handleApiCall }) {
+export default function QuickEncodeForm({ categories, items, handleApiCall, onSuccess }) {
   const [receiveMode, setReceiveMode] = useState('single');
   const [form, setForm] = useState(emptyForm);
   const [serials, setSerials] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [lastReceipt, setLastReceipt] = useState(null);
 
   const itemsById = useMemo(() => {
     const map = new Map();
@@ -78,15 +80,33 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
     }
   }, []);
 
-  const resetAll = useCallback(() => {
-    setForm(emptyForm());
-    setSerials([]);
+  const handleReceiveSuccess = useCallback(
+    (responseData) => {
+      setForm(emptyForm());
+      setSerials([]);
+      setFormError('');
+
+      if (responseData && (responseData.batch || responseData.assets || responseData.item)) {
+        setLastReceipt(responseData);
+      }
+
+      if (typeof onSuccess === 'function') {
+        onSuccess(responseData);
+      }
+    },
+    [onSuccess]
+  );
+
+  const handleModeChange = useCallback((nextMode) => {
+    setReceiveMode(nextMode);
+    setLastReceipt(null);
     setFormError('');
   }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     setFormError('');
+    setLastReceipt(null);
 
     if (form.item_mode === 'new' && !form.category_id) {
       setFormError('Please select a category for the new item.');
@@ -144,12 +164,40 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
     const endpoint = '/v1/quick-receive';
 
     if (typeof handleApiCall === 'function') {
-      handleApiCall(endpoint, formData, resetAll, 'POST').finally(() => setSubmitting(false));
+      let capturedData;
+      const promise = handleApiCall(
+        endpoint,
+        formData,
+        (resData) => {
+          capturedData = resData;
+        },
+        'POST'
+      );
+
+      if (promise && typeof promise.then === 'function') {
+        promise
+          .then((resolved) => {
+            handleReceiveSuccess(capturedData ?? resolved?.data ?? resolved);
+          })
+          .catch((err) => {
+            const message =
+              err?.response?.data?.message ||
+              err?.response?.data?.error ||
+              err?.message ||
+              'Unable to save receiving entry. Please check your inputs.';
+            setFormError(message);
+          })
+          .finally(() => setSubmitting(false));
+      } else {
+        handleReceiveSuccess(capturedData);
+        setSubmitting(false);
+      }
     } else {
-      api.post(endpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-        .then(resetAll)
+      api
+        .post(endpoint, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        .then((res) => handleReceiveSuccess(res?.data))
         .catch((err) => {
           const message =
             err.response?.data?.message ||
@@ -173,7 +221,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
 
         <RadioGroup
           value={receiveMode}
-          onValueChange={setReceiveMode}
+          onValueChange={handleModeChange}
           className="grid grid-cols-1 sm:grid-cols-2 gap-4"
         >
           <div
@@ -182,7 +230,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                 ? 'border-primary bg-accent/40 ring-1 ring-primary/20'
                 : 'border-border bg-card hover:bg-muted/40'
             }`}
-            onClick={() => setReceiveMode('single')}
+            onClick={() => handleModeChange('single')}
           >
             <RadioGroupItem value="single" id="mode-single" className="mt-0.5" />
             <div>
@@ -198,7 +246,7 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
                 ? 'border-primary bg-accent/40 ring-1 ring-primary/20'
                 : 'border-border bg-card hover:bg-muted/40'
             }`}
-            onClick={() => setReceiveMode('bundle')}
+            onClick={() => handleModeChange('bundle')}
           >
             <RadioGroupItem value="bundle" id="mode-bundle" className="mt-0.5" />
             <div>
@@ -215,342 +263,356 @@ export default function QuickEncodeForm({ categories, items, handleApiCall }) {
           categories={categories}
           items={items}
           handleApiCall={handleApiCall}
+          onSuccess={onSuccess}
         />
       ) : (
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-          <div className="flex items-center gap-2 border-b border-border pb-3">
-            <PackageCheck className="h-4 w-4 text-primary shrink-0" />
-            <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
-              Item Encoding
-            </h3>
-          </div>
+        <>
+          <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
+            <div className="flex items-center gap-2 border-b border-border pb-3">
+              <PackageCheck className="h-4 w-4 text-primary shrink-0" />
+              <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+                Item Encoding
+              </h3>
+            </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <FieldSet className="space-y-4">
-              <RadioGroup
-                value={form.item_mode}
-                onValueChange={(v) => update({ item_mode: v, item_id: '', category_id: '' }, { resetSerials: true })}
-                className="flex flex-col sm:flex-row gap-3 sm:gap-6 border-b border-border/60 pb-4"
-              >
-                <Field orientation="horizontal" className="space-x-2">
-                  <RadioGroupItem value="new" id="mode-new" />
-                  <FieldLabel htmlFor="mode-new" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-                    New Item
-                  </FieldLabel>
-                </Field>
-                <Field orientation="horizontal" className="space-x-2">
-                  <RadioGroupItem value="existing" id="mode-existing" />
-                  <FieldLabel htmlFor="mode-existing" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
-                    Existing Item
-                  </FieldLabel>
-                </Field>
-              </RadioGroup>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <FieldSet className="space-y-4">
+                <RadioGroup
+                  value={form.item_mode}
+                  onValueChange={(v) => update({ item_mode: v, item_id: '', category_id: '' }, { resetSerials: true })}
+                  className="flex flex-col sm:flex-row gap-3 sm:gap-6 border-b border-border/60 pb-4"
+                >
+                  <Field orientation="horizontal" className="space-x-2">
+                    <RadioGroupItem value="new" id="mode-new" />
+                    <FieldLabel htmlFor="mode-new" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
+                      New Item
+                    </FieldLabel>
+                  </Field>
+                  <Field orientation="horizontal" className="space-x-2">
+                    <RadioGroupItem value="existing" id="mode-existing" />
+                    <FieldLabel htmlFor="mode-existing" className="font-medium text-xs sm:text-sm cursor-pointer text-foreground">
+                      Existing Item
+                    </FieldLabel>
+                  </Field>
+                </RadioGroup>
 
-              {form.item_mode === 'existing' ? (
-                <Field className="w-full col-span-full">
-                  <FieldLabel className="text-xs font-medium text-muted-foreground">
-                    Select Catalog Item <span className="text-destructive">*</span>
-                  </FieldLabel>
-                  <div className="mt-1.5 w-full block">
-                    <ItemPickerDialog
-                      items={items}
-                      categories={categories}
-                      value={form.item_id}
-                      onSelect={(item) => update({ item_id: String(item.id) }, { resetSerials: true })}
+                {form.item_mode === 'existing' ? (
+                  <Field className="w-full col-span-full">
+                    <FieldLabel className="text-xs font-medium text-muted-foreground">
+                      Select Catalog Item <span className="text-destructive">*</span>
+                    </FieldLabel>
+                    <div className="mt-1.5 w-full block">
+                      <ItemPickerDialog
+                        items={items}
+                        categories={categories}
+                        value={form.item_id}
+                        onSelect={(item) => update({ item_id: String(item.id) }, { resetSerials: true })}
+                      />
+                    </div>
+                  </Field>
+                ) : (
+                  <FieldGroup className="space-y-4">
+                    <Field>
+                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        Category <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <Select
+                        items={categoryOptions}
+                        value={form.category_id}
+                        onValueChange={(v) => update({ category_id: v })}
+                      >
+                        <SelectTrigger className="w-full mt-1.5 bg-card border-border">
+                          <SelectValue placeholder="Select Equipment Category..." />
+                        </SelectTrigger>
+                        <SelectContent className="border-border z-50">
+                          <SelectGroup>
+                            {categoryOptions.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field>
+                        <FieldLabel className="text-xs font-medium text-muted-foreground">
+                          Item Name <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <Input
+                          required
+                          placeholder="Mouse"
+                          value={form.name}
+                          onChange={(e) => update({ name: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel className="text-xs font-medium text-muted-foreground">
+                          Brand
+                        </FieldLabel>
+                        <Input
+                          placeholder="Logitech"
+                          value={form.brand}
+                          onChange={(e) => update({ brand: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field>
+                        <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                          Specifications
+                        </FieldLabel>
+                        <Textarea
+                          placeholder="Bluetooth 5.0, Rechargeable"
+                          value={form.specifications}
+                          onChange={(e) => update({ specifications: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                          Unit of Measure <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <Input
+                          required
+                          placeholder="piece, box, set"
+                          value={form.unit_of_measure}
+                          onChange={(e) => update({ unit_of_measure: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                    </div>
+
+                    <Field className="pt-1">
+                      <FieldLabel className="text-xs font-medium text-muted-foreground mb-1">
+                        Tracking Type <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <RadioGroup
+                        value={form.tracking_type}
+                        onValueChange={(v) => update({ tracking_type: v }, { resetSerials: true })}
+                        className="flex flex-row gap-6 pt-1"
+                      >
+                        <Field orientation="horizontal" className="space-x-2">
+                          <RadioGroupItem value="asset" id="tt-asset" />
+                          <FieldLabel htmlFor="tt-asset" className="font-medium text-xs cursor-pointer text-foreground">
+                            Equipment
+                          </FieldLabel>
+                        </Field>
+                        <Field orientation="horizontal" className="space-x-2">
+                          <RadioGroupItem value="consumable" id="tt-consumable" />
+                          <FieldLabel htmlFor="tt-consumable" className="font-medium text-xs cursor-pointer text-foreground">
+                            Consumable
+                          </FieldLabel>
+                        </Field>
+                      </RadioGroup>
+                    </Field>
+
+                    <ImageCaptureInput
+                      onImageSelected={(file) => update({ image: file })}
                     />
-                  </div>
-                </Field>
-              ) : (
+
+                    {form.tracking_type === 'consumable' && (
+                      <Field>
+                        <FieldLabel className="text-xs font-medium text-muted-foreground">
+                          Reorder Level Threshold <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <Input
+                          type="number"
+                          min="0"
+                          required
+                          placeholder="5"
+                          value={form.reorder_level}
+                          onChange={(e) => update({ reorder_level: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                    )}
+
+                    {form.tracking_type === 'asset' && (
+                      <Field>
+                        <FieldLabel className="text-xs font-medium text-muted-foreground">
+                          Estimated Useful Life (in years)
+                        </FieldLabel>
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="5 years"
+                          value={form.estimated_useful_life}
+                          onChange={(e) => update({ estimated_useful_life: e.target.value })}
+                          className="mt-1.5 w-full bg-card border-border"
+                        />
+                      </Field>
+                    )}
+                  </FieldGroup>
+                )}
+              </FieldSet>
+
+              <FieldSet className="space-y-4 pt-2 border-t border-border">
+                <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Layers className="w-4 h-4 text-primary shrink-0" />
+                  Receiving & Financial Details
+                </FieldLegend>
+
                 <FieldGroup className="space-y-4">
-                  <Field>
-                    <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      Category <span className="text-destructive">*</span>
-                    </FieldLabel>
-                    <Select
-                      items={categoryOptions}
-                      value={form.category_id}
-                      onValueChange={(v) => update({ category_id: v })}
-                    >
-                      <SelectTrigger className="w-full mt-1.5 bg-card border-border">
-                        <SelectValue placeholder="Select Equipment Category..." />
-                      </SelectTrigger>
-                      <SelectContent className="border-border z-50">
-                        <SelectGroup>
-                          {categoryOptions.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field>
-                      <FieldLabel className="text-xs font-medium text-muted-foreground">
-                        Item Name <span className="text-destructive">*</span>
-                      </FieldLabel>
-                      <Input
-                        required
-                        placeholder="Mouse"
-                        value={form.name}
-                        onChange={(e) => update({ name: e.target.value })}
-                        className="mt-1.5 w-full bg-card border-border"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel className="text-xs font-medium text-muted-foreground">
-                        Brand
-                      </FieldLabel>
-                      <Input
-                        placeholder="Logitech"
-                        value={form.brand}
-                        onChange={(e) => update({ brand: e.target.value })}
-                        className="mt-1.5 w-full bg-card border-border"
-                      />
-                    </Field>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Field>
                       <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        Specifications
+                        Unit Cost (₱) <span className="text-destructive">*</span>
                       </FieldLabel>
-                      <Textarea
-                        placeholder="Bluetooth 5.0, Rechargeable"
-                        value={form.specifications}
-                        onChange={(e) => update({ specifications: e.target.value })}
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        placeholder="0.00"
+                        value={form.unit_cost}
+                        onChange={(e) => update({ unit_cost: e.target.value })}
                         className="mt-1.5 w-full bg-card border-border"
                       />
                     </Field>
                     <Field>
                       <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        Unit of Measure <span className="text-destructive">*</span>
+                        Arrival Date <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <ArrivalDatePicker
+                        value={form.arrival_date}
+                        onChange={(dateStr) => update({ arrival_date: dateStr })}
+                        required
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        Quantity <span className="text-destructive">*</span>
                       </FieldLabel>
                       <Input
+                        type="number"
+                        min="1"
                         required
-                        placeholder="piece, box, set"
-                        value={form.unit_of_measure}
-                        onChange={(e) => update({ unit_of_measure: e.target.value })}
+                        placeholder="10"
+                        value={form.quantity}
+                        onChange={(e) => update({ quantity: e.target.value }, { resetSerials: true })}
                         className="mt-1.5 w-full bg-card border-border"
                       />
                     </Field>
                   </div>
 
-                  <Field className="pt-1">
-                    <FieldLabel className="text-xs font-medium text-muted-foreground mb-1">
-                      Tracking Type <span className="text-destructive">*</span>
-                    </FieldLabel>
-                    <RadioGroup
-                      value={form.tracking_type}
-                      onValueChange={(v) => update({ tracking_type: v }, { resetSerials: true })}
-                      className="flex flex-row gap-6 pt-1"
-                    >
-                      <Field orientation="horizontal" className="space-x-2">
-                        <RadioGroupItem value="asset" id="tt-asset" />
-                        <FieldLabel htmlFor="tt-asset" className="font-medium text-xs cursor-pointer text-foreground">
-                          Equipment
-                        </FieldLabel>
-                      </Field>
-                      <Field orientation="horizontal" className="space-x-2">
-                        <RadioGroupItem value="consumable" id="tt-consumable" />
-                        <FieldLabel htmlFor="tt-consumable" className="font-medium text-xs cursor-pointer text-foreground">
-                          Consumable
-                        </FieldLabel>
-                      </Field>
-                    </RadioGroup>
-                  </Field>
+                  {isAsset && (
+                    <FieldSet className="rounded-lg border border-border bg-muted/30 p-4 space-y-4">
+                      <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
+                        <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                        Equipment & Serial Tracking
+                      </FieldLegend>
 
-                  <ImageCaptureInput
-                    onImageSelected={(file) => update({ image: file })}
-                  />
+                      <FieldGroup className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
+                            <div className="flex items-center gap-3">
+                              <Switch
+                                checked={form.has_property_number}
+                                onCheckedChange={(c) => update({ has_property_number: c })}
+                              />
+                              <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
+                                Assign Property Number
+                              </FieldLabel>
+                            </div>
+                          </Field>
 
-                  {form.tracking_type === 'consumable' && (
-                    <Field>
-                      <FieldLabel className="text-xs font-medium text-muted-foreground">
-                        Reorder Level Threshold <span className="text-destructive">*</span>
-                      </FieldLabel>
-                      <Input
-                        type="number"
-                        min="0"
-                        required
-                        placeholder="5"
-                        value={form.reorder_level}
-                        onChange={(e) => update({ reorder_level: e.target.value })}
-                        className="mt-1.5 w-full bg-card border-border"
-                      />
-                    </Field>
-                  )}
+                          <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
+                            <div className="flex items-center gap-3">
+                              <Switch
+                                checked={form.has_serial_number}
+                                onCheckedChange={(c) => update({ has_serial_number: c }, { resetSerials: true })}
+                              />
+                              <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
+                                Scan Serial Number
+                              </FieldLabel>
+                            </div>
+                          </Field>
+                        </div>
 
-                  {form.tracking_type === 'asset' && (
-                    <Field>
-                      <FieldLabel className="text-xs font-medium text-muted-foreground">
-                        Estimated Useful Life (in years)
-                      </FieldLabel>
-                      <Input
-                        type="number"
-                        min="0"
-                        placeholder="5 years"
-                        value={form.estimated_useful_life}
-                        onChange={(e) => update({ estimated_useful_life: e.target.value })}
-                        className="mt-1.5 w-full bg-card border-border"
-                      />
-                    </Field>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <Field>
+                            <FieldLabel className="text-xs font-medium text-muted-foreground">Model</FieldLabel>
+                            <Input
+                              placeholder="Latitude 5420"
+                              value={form.model}
+                              onChange={(e) => update({ model: e.target.value })}
+                              className="mt-1.5 w-full bg-card border-border"
+                            />
+                          </Field>
+                          <Field>
+                            <FieldLabel className="text-xs font-medium text-muted-foreground">Manufacturer</FieldLabel>
+                            <Input
+                              placeholder="Dell Inc."
+                              value={form.manufacturer_name}
+                              onChange={(e) => update({ manufacturer_name: e.target.value })}
+                              className="mt-1.5 w-full bg-card border-border"
+                            />
+                          </Field>
+                          <Field>
+                            <FieldLabel className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                              Country of Origin
+                            </FieldLabel>
+                            <Input
+                              placeholder="Philippines, Japan"
+                              value={form.country_of_origin}
+                              onChange={(e) => update({ country_of_origin: e.target.value })}
+                              className="mt-1.5 w-full bg-card border-border"
+                            />
+                          </Field>
+                        </div>
+
+                        {form.has_serial_number && quantity > 0 && (
+                          <Field className="pt-2">
+                            <FieldLabel className="text-xs font-medium text-muted-foreground mb-1.5">
+                              Serial Numbers <span className="text-destructive">*</span>
+                            </FieldLabel>
+                            <SerialNumberScanner
+                              quantity={quantity}
+                              serials={serials}
+                              onChange={setSerials}
+                            />
+                          </Field>
+                        )}
+                      </FieldGroup>
+                    </FieldSet>
                   )}
                 </FieldGroup>
+              </FieldSet>
+
+              {formError && (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {formError}
+                </p>
               )}
-            </FieldSet>
 
-            <FieldSet className="space-y-4 pt-2 border-t border-border">
-              <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <Layers className="w-4 h-4 text-primary shrink-0" />
-                Receiving & Financial Details
-              </FieldLegend>
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2"
+                  disabled={submitting || (isAsset && form.has_serial_number && serials.length !== quantity)}
+                >
+                  <Save className="w-4 h-4" />
+                  {submitting ? 'Processing Entry...' : 'Save Item & Receive Stock'}
+                </Button>
+              </div>
+            </form>
+          </div>
 
-              <FieldGroup className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field>
-                    <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      Unit Cost (₱) <span className="text-destructive">*</span>
-                    </FieldLabel>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      placeholder="0.00"
-                      value={form.unit_cost}
-                      onChange={(e) => update({ unit_cost: e.target.value })}
-                      className="mt-1.5 w-full bg-card border-border"
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      Arrival Date <span className="text-destructive">*</span>
-                    </FieldLabel>
-                    <ArrivalDatePicker
-                      value={form.arrival_date}
-                      onChange={(dateStr) => update({ arrival_date: dateStr })}
-                      required
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                      Quantity <span className="text-destructive">*</span>
-                    </FieldLabel>
-                    <Input
-                      type="number"
-                      min="1"
-                      required
-                      placeholder="10"
-                      value={form.quantity}
-                      onChange={(e) => update({ quantity: e.target.value }, { resetSerials: true })}
-                      className="mt-1.5 w-full bg-card border-border"
-                    />
-                  </Field>
-                </div>
-
-                {isAsset && (
-                  <FieldSet className="rounded-lg border border-border bg-muted/30 p-4 space-y-4">
-                    <FieldLegend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
-                      <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                      Equipment & Serial Tracking
-                    </FieldLegend>
-
-                    <FieldGroup className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
-                          <div className="flex items-center gap-3">
-                            <Switch
-                              checked={form.has_property_number}
-                              onCheckedChange={(c) => update({ has_property_number: c })}
-                            />
-                            <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
-                              Assign Property Number
-                            </FieldLabel>
-                          </div>
-                        </Field>
-
-                        <Field className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-3">
-                          <div className="flex items-center gap-3">
-                            <Switch
-                              checked={form.has_serial_number}
-                              onCheckedChange={(c) => update({ has_serial_number: c }, { resetSerials: true })}
-                            />
-                            <FieldLabel className="cursor-pointer text-xs font-semibold text-foreground">
-                              Scan Serial Number
-                            </FieldLabel>
-                          </div>
-                        </Field>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <Field>
-                          <FieldLabel className="text-xs font-medium text-muted-foreground">Model</FieldLabel>
-                          <Input
-                            placeholder="Latitude 5420"
-                            value={form.model}
-                            onChange={(e) => update({ model: e.target.value })}
-                            className="mt-1.5 w-full bg-card border-border"
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel className="text-xs font-medium text-muted-foreground">Manufacturer</FieldLabel>
-                          <Input
-                            placeholder="Dell Inc."
-                            value={form.manufacturer_name}
-                            onChange={(e) => update({ manufacturer_name: e.target.value })}
-                            className="mt-1.5 w-full bg-card border-border"
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                            Country of Origin
-                          </FieldLabel>
-                          <Input
-                            placeholder="Philippines, Japan"
-                            value={form.country_of_origin}
-                            onChange={(e) => update({ country_of_origin: e.target.value })}
-                            className="mt-1.5 w-full bg-card border-border"
-                          />
-                        </Field>
-                      </div>
-
-                      {form.has_serial_number && quantity > 0 && (
-                        <Field className="pt-2">
-                          <FieldLabel className="text-xs font-medium text-muted-foreground mb-1.5">
-                            Serial Numbers <span className="text-destructive">*</span>
-                          </FieldLabel>
-                          <SerialNumberScanner
-                            quantity={quantity}
-                            serials={serials}
-                            onChange={setSerials}
-                          />
-                        </Field>
-                      )}
-                    </FieldGroup>
-                  </FieldSet>
-                )}
-              </FieldGroup>
-            </FieldSet>
-
-            {formError && (
-              <p role="alert" className="text-xs font-medium text-destructive">
-                {formError}
-              </p>
-            )}
-
-            <div className="pt-2">
-              <Button
-                type="submit"
-                className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2"
-                disabled={submitting || (isAsset && form.has_serial_number && serials.length !== quantity)}
-              >
-                <Save className="w-4 h-4" />
-                {submitting ? 'Processing Entry...' : 'Save Item & Receive Stock'}
-              </Button>
-            </div>
-          </form>
-        </div>
+          {lastReceipt && (
+            <PostReceiveAllocationPanel
+              receipt={lastReceipt}
+              handleApiCall={handleApiCall}
+              onDismiss={() => setLastReceipt(null)}
+              onCompleted={() => {
+                if (typeof onSuccess === 'function') onSuccess();
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   );

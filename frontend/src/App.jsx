@@ -198,12 +198,17 @@ export default function App() {
     fetchData();
   }, [fetchData]);
 
-  const handleApiCall = async (
+ const handleApiCall = async (
     endpoint,
     payload,
     onSuccess,
     method = "POST"
   ) => {
+    const httpMethod =
+      typeof method === "string" && method.trim()
+        ? method.trim().toUpperCase()
+        : "POST";
+
     try {
       const cleanEndpoint = endpoint
         .replace(/^\/+/, "")
@@ -212,7 +217,7 @@ export default function App() {
 
       const response = await api({
         url: `/v1/${cleanEndpoint}`,
-        method,
+        method: httpMethod,
         data: payload,
       });
 
@@ -220,8 +225,8 @@ export default function App() {
         response.data?.message || "Action completed successfully!"
       );
 
-      if (onSuccess) {
-        onSuccess();
+      if (typeof onSuccess === "function") {
+        onSuccess(response.data);
       }
 
       await fetchData();

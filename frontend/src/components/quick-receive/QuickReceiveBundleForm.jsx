@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Boxes, Plus, Trash2, Save, Globe, Search } from 'lucide-react';
 import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import SerialNumberScanner from '../receive/SerialNumberScanner.jsx';
 import ItemPickerDialog from '@/components/ItemPickerDialog.jsx';
+import PostReceiveAllocationPanel from './PostReceiveAllocationPanel.jsx';
 import ImageCaptureInput from '@/components/ImageCaptureInput.jsx';
 import ArrivalDatePicker from '../receive/ArrivalDatePicker.jsx';
 import api from '@/api/client';
@@ -73,12 +74,22 @@ function appendComponentToFormData(formData, prefix, component) {
   }
 }
 
-export default function QuickReceiveBundleForm({ categories, items, handleApiCall }) {
+export default function QuickReceiveBundleForm({ categories, items, handleApiCall, onSuccess }) {
   const [sets, setSets] = useState('');
   const [arrivalDate, setArrivalDate] = useState('');
   const [main, setMain] = useState(emptyComponent);
   const [peripherals, setPeripherals] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [lastBundleReceipt, setLastBundleReceipt] = useState(null);
+
+  const itemsById = useMemo(() => {
+    const map = new Map();
+    for (const item of items || []) {
+      map.set(String(item.id), item);
+    }
+    return map;
+  }, [items]);
 
   const setsNum = Number(sets) || 0;
 
@@ -96,17 +107,39 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
     peripherals.every(isComponentValid) &&
     (peripherals.length === 0 || main.has_property_number);
 
-  const resetBundleForm = () => {
-    setSets('');
-    setArrivalDate('');
-    setMain(emptyComponent());
-    setPeripherals([]);
-  };
+  const handleBundleSuccess = useCallback(
+    (responseData) => {
+      setSets('');
+      setArrivalDate('');
+      setMain(emptyComponent());
+      setPeripherals([]);
+      setFormError('');
+
+      if (responseData && (responseData.main || responseData.peripherals)) {
+        const mainCatalogItem =
+          main.item_mode === 'existing'
+            ? itemsById.get(String(main.item_id))
+            : { name: main.name };
+
+        setLastBundleReceipt({
+          ...responseData,
+          item: responseData.item || mainCatalogItem || { name: 'Main Unit' },
+        });
+      }
+
+      if (typeof onSuccess === 'function') {
+        onSuccess(responseData);
+      }
+    },
+    [itemsById, main, onSuccess]
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!isReady) return;
     setSubmitting(true);
+    setFormError('');
+    setLastBundleReceipt(null);
 
     const formData = new FormData();
     formData.append('sets', String(setsNum));
@@ -122,137 +155,191 @@ export default function QuickReceiveBundleForm({ categories, items, handleApiCal
     const endpoint = '/v1/quick-receive-bundle';
 
     if (typeof handleApiCall === 'function') {
-      handleApiCall(endpoint, formData, resetBundleForm, 'POST').finally(() => setSubmitting(false));
+      let capturedData;
+      const promise = handleApiCall(
+        endpoint,
+        formData,
+        (resData) => {
+          capturedData = resData;
+        },
+        'POST'
+      );
+
+      if (promise && typeof promise.then === 'function') {
+        promise
+          .then((resolved) => {
+            handleBundleSuccess(capturedData ?? resolved?.data ?? resolved);
+          })
+          .catch((err) => {
+            const message =
+              err?.response?.data?.message ||
+              err?.response?.data?.error ||
+              err?.message ||
+              'Unable to process bundle delivery.';
+            setFormError(message);
+          })
+          .finally(() => setSubmitting(false));
+      } else {
+        handleBundleSuccess(capturedData);
+        setSubmitting(false);
+      }
     } else {
-      api.post(endpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-        .then(resetBundleForm)
+      api
+        .post(endpoint, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+        .then((res) => handleBundleSuccess(res?.data))
+        .catch((err) => {
+          const message =
+            err.response?.data?.message ||
+            err.response?.data?.error ||
+            'Unable to process bundle delivery.';
+          setFormError(message);
+        })
         .finally(() => setSubmitting(false));
     }
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
-      <div className="flex items-center gap-2 border-b border-border pb-3">
-        <Boxes className="h-4 w-4 text-primary" />
-        <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
-          Bundled & Equipment Sets
-        </h3>
-      </div>
+    <div className="space-y-6">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-5">
+        <div className="flex items-center gap-2 border-b border-border pb-3">
+          <Boxes className="h-4 w-4 text-primary" />
+          <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+            Bundled & Equipment Sets
+          </h3>
+        </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <FieldGroup className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field>
-              <FieldLabel htmlFor="bundle_sets" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                Number of Bundles (Sets) <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="bundle_sets"
-                type="number"
-                min="1"
-                required
-                placeholder="5"
-                value={sets}
-                onChange={(e) => setSets(e.target.value)}
-                className="mt-1.5 w-full"
-              />
-            </Field>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <FieldGroup className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="bundle_sets" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  Number of Bundles (Sets) <span className="text-destructive">*</span>
+                </FieldLabel>
+                <Input
+                  id="bundle_sets"
+                  type="number"
+                  min="1"
+                  required
+                  placeholder="5"
+                  value={sets}
+                  onChange={(e) => setSets(e.target.value)}
+                  className="mt-1.5 w-full"
+                />
+              </Field>
 
-            <Field>
-              <FieldLabel htmlFor="bundle_arrival_date" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                Arrival Date <span className="text-destructive">*</span>
-              </FieldLabel>
-              <ArrivalDatePicker
-                id="bundle_arrival_date"
-                value={arrivalDate}
-                onChange={setArrivalDate}
-                required
-              />
-            </Field>
-          </div>
+              <Field>
+                <FieldLabel htmlFor="bundle_arrival_date" className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  Arrival Date <span className="text-destructive">*</span>
+                </FieldLabel>
+                <ArrivalDatePicker
+                  id="bundle_arrival_date"
+                  value={arrivalDate}
+                  onChange={setArrivalDate}
+                  required
+                />
+              </Field>
+            </div>
 
-          <Card className="rounded-lg border border-border bg-card shadow-2xs">
-            <CardHeader className="border-b border-border py-3 px-4 sm:px-6">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                Main Unit
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5">
-              <ComponentFields
-                label="Main Component"
-                items={items}
-                categories={categories}
-                value={main}
-                onChange={setMain}
-                sets={setsNum}
-              />
-              {peripherals.length > 0 && !main.has_property_number && (
-                <p className="text-xs text-destructive mt-3 font-medium flex items-center gap-1.5">
-                  Peripherals require the main system unit to have an assigned property number.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {peripherals.map((p, index) => (
-            <Card key={`peripheral-${index}`} className="rounded-lg border border-border bg-card shadow-2xs">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-border py-2.5 px-4 sm:px-6">
+            <Card className="rounded-lg border border-border bg-card shadow-2xs">
+              <CardHeader className="border-b border-border py-3 px-4 sm:px-6">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                  Attached to Set/Bundle {index + 1}
+                  Main Unit
                 </CardTitle>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setPeripherals((prev) => prev.filter((_, i) => i !== index))}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <Trash2 className="size-3.5" />
-                  Remove
-                </Button>
               </CardHeader>
               <CardContent className="p-4 sm:p-5">
                 <ComponentFields
-                  label={`Peripheral ${index + 1}`}
+                  label="Main Component"
                   items={items}
                   categories={categories}
-                  value={p}
+                  value={main}
+                  onChange={setMain}
                   sets={setsNum}
-                  onChange={(updated) =>
-                    setPeripherals((prev) => prev.map((x, i) => (i === index ? updated : x)))
-                  }
                 />
+                {peripherals.length > 0 && !main.has_property_number && (
+                  <p className="text-xs text-destructive mt-3 font-medium flex items-center gap-1.5">
+                    Peripherals require the main system unit to have an assigned property number.
+                  </p>
+                )}
               </CardContent>
             </Card>
-          ))}
 
-          <div>
+            {peripherals.map((p, index) => (
+              <Card key={`peripheral-${index}`} className="rounded-lg border border-border bg-card shadow-2xs">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-border py-2.5 px-4 sm:px-6">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                    Attached to Set/Bundle {index + 1}
+                  </CardTitle>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setPeripherals((prev) => prev.filter((_, i) => i !== index))}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Remove
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-5">
+                  <ComponentFields
+                    label={`Peripheral ${index + 1}`}
+                    items={items}
+                    categories={categories}
+                    value={p}
+                    sets={setsNum}
+                    onChange={(updated) =>
+                      setPeripherals((prev) => prev.map((x, i) => (i === index ? updated : x)))
+                    }
+                  />
+                </CardContent>
+              </Card>
+            ))}
+
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2 text-xs"
+                onClick={() => setPeripherals((prev) => [...prev, emptyComponent()])}
+                disabled={setsNum <= 0}
+              >
+                <Plus className="size-4" />
+                Add to Bundle
+              </Button>
+            </div>
+          </FieldGroup>
+
+          {formError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {formError}
+            </p>
+          )}
+
+          <div className="pt-2 border-t border-border">
             <Button
-              type="button"
-              variant="outline"
-              className="gap-2 text-xs"
-              onClick={() => setPeripherals((prev) => [...prev, emptyComponent()])}
-              disabled={setsNum <= 0}
+              type="submit"
+              className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2"
+              disabled={!isReady || submitting}
             >
-              <Plus className="size-4" />
-              Add to Bundle
+              <Save className="w-4 h-4" />
+              {submitting ? 'Processing Entry...' : 'Process Bundle Delivery'}
             </Button>
           </div>
-        </FieldGroup>
+        </form>
+      </div>
 
-        <div className="pt-2 border-t border-border">
-          <Button
-            type="submit"
-            className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2"
-            disabled={!isReady || submitting}
-          >
-            <Save className="w-4 h-4" />
-            {submitting ? 'Processing Entry...' : 'Process Bundle Delivery'}
-          </Button>
-        </div>
-      </form>
+      {lastBundleReceipt && (
+        <PostReceiveAllocationPanel
+          receipt={lastBundleReceipt}
+          handleApiCall={handleApiCall}
+          onDismiss={() => setLastBundleReceipt(null)}
+          onCompleted={() => {
+            if (typeof onSuccess === 'function') onSuccess();
+          }}
+        />
+      )}
     </div>
   );
 }
