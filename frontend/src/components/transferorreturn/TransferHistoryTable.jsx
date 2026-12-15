@@ -9,6 +9,7 @@ import {
   Loader2,
   Calendar,
   Filter,
+  Download,
 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +54,7 @@ export default function TransferHistoryTable({ refreshKey }) {
   const [transfers, setTransfers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
 
@@ -100,10 +102,43 @@ export default function TransferHistoryTable({ refreshKey }) {
     setCurrentPage(1);
   }, [searchTerm, typeFilter, itemsPerPage]);
 
+  const handleDownloadRef = useCallback(async (transfer) => {
+    if (!transfer?.id) return;
+    setDownloadingId(transfer.id);
+    setErrorMessage(null);
+
+    const pdfEndpoints = [
+      `/v1/asset-transfers/${transfer.id}/pdf`,
+      `/asset-transfers/${transfer.id}/pdf`,
+    ];
+
+    for (const endpoint of pdfEndpoints) {
+      try {
+        const response = await api.get(endpoint, { responseType: 'blob' });
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const safeDocNo = transfer.document_number || `PTR-${transfer.id}`;
+        link.href = url;
+        link.setAttribute('download', `return-of-equipment-${safeDocNo}.pdf`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        setDownloadingId(null);
+        return;
+      } catch (err) {
+        // Try next candidate endpoint
+      }
+    }
+
+    setErrorMessage('Failed to download Return of Equipment Form PDF.');
+    setDownloadingId(null);
+  }, []);
+
   // Cleaned and robust search filter
   const filteredTransfers = useMemo(() => {
     return transfers.filter((t) => {
-      // Type filter
       if (typeFilter !== 'ALL' && t.transfer_type !== typeFilter) {
         return false;
       }
@@ -111,11 +146,9 @@ export default function TransferHistoryTable({ refreshKey }) {
       const term = searchTerm.trim().toLowerCase();
       if (!term) return true;
 
-      // Document Number
       const docNo = (t.document_number || `ptr-${t.id}` || '').toLowerCase();
       const type = (t.transfer_type || '').toLowerCase();
 
-      // Asset & Item attributes
       const itemName = (t.serialized_asset?.item?.name || '').toLowerCase();
       const itemBrand = (t.serialized_asset?.item?.brand || '').toLowerCase();
       const serialNo = (t.serialized_asset?.serial_number || '').toLowerCase();
@@ -123,15 +156,12 @@ export default function TransferHistoryTable({ refreshKey }) {
       const model = (t.serialized_asset?.model || '').toLowerCase();
       const categoryName = (t.serialized_asset?.item?.category?.name || '').toLowerCase();
 
-      // Resolved Sender / Receiver User Objects
       const fromUser = t.transferred_from || t.transferredFrom || t.user;
       const toUser = t.transferred_to || t.transferredTo || t.recipient;
 
-      // User Names
       const fromName = (fromUser?.name || '').toLowerCase();
       const toName = (toUser?.name || '').toLowerCase();
 
-      // User Unit, Designation, Division
       const fromUnit = (fromUser?.unit || '').toLowerCase();
       const toUnit = (toUser?.unit || '').toLowerCase();
 
@@ -141,7 +171,6 @@ export default function TransferHistoryTable({ refreshKey }) {
       const fromDivision = (fromUser?.division || '').toLowerCase();
       const toDivision = (toUser?.division || '').toLowerCase();
 
-      // Transaction Details
       const description = (t.description || '').toLowerCase();
       const reason = (t.reason || '').toLowerCase();
       const remarks = (t.remarks || '').toLowerCase();
@@ -285,12 +314,14 @@ export default function TransferHistoryTable({ refreshKey }) {
                       <TableHead className="font-semibold text-foreground">Description</TableHead>
                       <TableHead className="font-semibold text-foreground">Reason</TableHead>
                       <TableHead className="font-semibold text-foreground whitespace-nowrap">Date</TableHead>
+                      <TableHead className="font-semibold text-foreground text-right whitespace-nowrap">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
 
                   <TableBody>
                     {paginatedTransfers.map((t) => {
-                      const isReturn = t.transfer_type === 'RETURN';
+                      const normalizedType = String(t.transfer_type || '').toUpperCase();
+                      const isReturn = normalizedType === 'RETURN';
                       const fromUser = t.transferred_from?.name || t.user?.name || 'N/A';
                       const toUser = t.transferred_to?.name || t.recipient?.name || 'N/A';
 
@@ -300,10 +331,11 @@ export default function TransferHistoryTable({ refreshKey }) {
                         : '';
                       const serialNo = t.serialized_asset?.serial_number || 'N/A';
                       const propertyNo = t.serialized_asset?.property_number;
+                      const isDownloading = downloadingId === t.id;
 
                       return (
-                        <TableRow key={t.id} className="hover:bg-muted/30 transition-colors">
-                          <TableCell className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                        <TableRow key={t.id} className="hover:bg-muted/30 transition-colors align-top">
+                          <TableCell className="font-mono text-xs font-semibold text-foreground break-words">
                             {t.document_number || `PTR-${t.id}`}
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
@@ -318,35 +350,56 @@ export default function TransferHistoryTable({ refreshKey }) {
                               {t.transfer_type}
                             </Badge>
                           </TableCell>
-                          <TableCell>
-                            <div className="font-semibold text-foreground">
+                          <TableCell className="min-w-[180px] break-words">
+                            <div className="font-semibold text-foreground break-words">
                               {categoryName}{itemName}
                             </div>
-                            <div className="text-[10px] text-muted-foreground space-x-1.5">
+                            <div className="text-[10px] text-muted-foreground space-x-1.5 break-all">
                               <span>SN: <strong className="font-mono text-foreground">{serialNo}</strong></span>
                               {propertyNo && (
                                 <span>PN: <strong className="font-mono text-foreground">{propertyNo}</strong></span>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 text-foreground font-medium">
-                              <span className="text-muted-foreground">From: {fromUser}</span>
+                          <TableCell className="min-w-[190px] break-words">
+                            <div className="flex flex-wrap items-center gap-1 text-foreground font-medium text-xs">
+                              <span className="text-muted-foreground break-words">From: {fromUser}</span>
                               <ArrowRight className="h-3 w-3 text-primary shrink-0" />
-                              <span>To: {toUser}</span>
+                              <span className="break-words">To: {toUser}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="max-w-[180px] truncate text-muted-foreground text-sm" title={t.description}>
+                          <TableCell className="min-w-[160px] max-w-[260px] whitespace-normal break-words text-muted-foreground text-xs">
                             {t.description || '—'}
                           </TableCell>
-                          <TableCell className="max-w-[160px] truncate text-muted-foreground text-sm" title={t.reason}>
+                          <TableCell className="min-w-[160px] max-w-[260px] whitespace-normal break-words text-muted-foreground text-xs">
                             {t.reason || '—'}
                           </TableCell>
-                          <TableCell className="whitespace-nowrap text-muted-foreground text-sm">
+                          <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                             <div className="flex items-center gap-1">
-                              <Calendar className="h-3.5 w-3.5 text-muted-foreground/70" />
+                              <Calendar className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
                               <span>{t.transfer_date || '—'}</span>
                             </div>
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            {isReturn ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isDownloading}
+                                onClick={() => handleDownloadRef(t)}
+                                className="h-7 px-2.5 text-xs gap-1.5"
+                              >
+                                {isDownloading ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Download className="h-3.5 w-3.5" />
+                                )}
+                                Download REF
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -355,10 +408,11 @@ export default function TransferHistoryTable({ refreshKey }) {
                 </Table>
               </div>
 
-              {/* STREAMLINED MOBILE & TABLET VIEW (Only Essential Information) */}
+              {/* STREAMLINED MOBILE & TABLET VIEW */}
               <div className="divide-y divide-border xl:hidden">
                 {paginatedTransfers.map((t) => {
-                  const isReturn = t.transfer_type === 'RETURN';
+                  const normalizedType = String(t.transfer_type || '').toUpperCase();
+                  const isReturn = normalizedType === 'RETURN';
                   const fromUser = t.transferred_from?.name || t.user?.name || 'N/A';
                   const toUser = t.transferred_to?.name || t.recipient?.name || 'N/A';
 
@@ -368,13 +422,14 @@ export default function TransferHistoryTable({ refreshKey }) {
                     : '';
                   const serialNo = t.serialized_asset?.serial_number || 'N/A';
                   const propertyNo = t.serialized_asset?.property_number;
+                  const isDownloading = downloadingId === t.id;
 
                   return (
                     <div key={`mob-${t.id}`} className="p-4 space-y-2.5 min-w-0">
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-semibold text-primary">
+                            <span className="font-mono text-xs font-semibold text-primary break-all">
                               {t.document_number || `PTR-${t.id}`}
                             </span>
                             <Badge
@@ -394,45 +449,62 @@ export default function TransferHistoryTable({ refreshKey }) {
                         </div>
                       </div>
 
-                      {/* Streamlined Key Details */}
-                      <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                        <div className="min-w-0">
                           <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Serial No.</span>
-                          <span className="font-mono text-foreground font-medium">{serialNo}</span>
+                          <span className="font-mono text-foreground font-medium break-all">{serialNo}</span>
                         </div>
                         {propertyNo && (
-                          <div>
+                          <div className="min-w-0">
                             <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Property No.</span>
-                            <span className="font-mono text-foreground">{propertyNo}</span>
+                            <span className="font-mono text-foreground break-all">{propertyNo}</span>
                           </div>
                         )}
-                        <div className="col-span-2">
+                        <div className="sm:col-span-2 min-w-0">
                           <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Route</span>
-                          <div className="flex items-center gap-1.5 text-foreground font-medium pt-0.5">
-                            <span className="text-muted-foreground">From: {fromUser}</span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-foreground font-medium pt-0.5 break-words">
+                            <span className="text-muted-foreground break-words">From: {fromUser}</span>
                             <ArrowRight className="h-3 w-3 text-primary shrink-0" />
-                            <span>To: {toUser}</span>
+                            <span className="break-words">To: {toUser}</span>
                           </div>
                         </div>
                         {t.description && (
-                          <div className="col-span-2">
+                          <div className="sm:col-span-2 min-w-0">
                             <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Description</span>
-                            <span className="text-muted-foreground truncate block">{t.description}</span>
+                            <span className="text-muted-foreground break-words block">{t.description}</span>
                           </div>
                         )}
                         {t.reason && (
-                          <div className="col-span-2">
+                          <div className="sm:col-span-2 min-w-0">
                             <span className="block text-[10px] uppercase font-semibold text-muted-foreground">Reason</span>
-                            <span className="text-muted-foreground truncate block">{t.reason}</span>
+                            <span className="text-muted-foreground break-words block">{t.reason}</span>
                           </div>
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
+                      <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <div className="flex items-center gap-1 text-[11px]">
                           <Calendar className="h-3 w-3 shrink-0" />
                           <span>{t.transfer_date || '—'}</span>
                         </div>
+
+                        {isReturn && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isDownloading}
+                            onClick={() => handleDownloadRef(t)}
+                            className="h-7 px-2.5 text-xs gap-1.5"
+                          >
+                            {isDownloading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Download className="h-3.5 w-3.5" />
+                            )}
+                            Download REF
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );

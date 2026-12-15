@@ -218,6 +218,7 @@ Route::prefix('v1')
 
             Route::get('/asset-transfers', [AssetTransferController::class, 'index']);
             Route::post('/asset-transfers', [AssetTransferController::class, 'store']);
+            Route::get('/asset-transfers/{assetTransfer}/pdf', [AssetTransferController::class, 'downloadPdf']);
         });
 
         Route::middleware('permission:action:manage asset status')->group(function () {

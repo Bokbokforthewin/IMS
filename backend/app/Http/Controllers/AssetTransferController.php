@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Services\ReturnEquipmentPdf;
 
 class AssetTransferController extends Controller
 {
@@ -201,6 +202,22 @@ class AssetTransferController extends Controller
 
             return response()->json([
                 'message' => 'Failed to process asset transfer.',
+            ], 500);
+        }
+    }
+
+    public function downloadPdf(AssetTransfer $assetTransfer, ReturnEquipmentPdf $pdfService)
+    {
+        try {
+            $pdf = $pdfService->generate($assetTransfer);
+            $fileName = sprintf('return-of-equipment-%s.pdf', $assetTransfer->document_number ?: $assetTransfer->id);
+
+            return $pdf->download($fileName);
+        } catch (\Throwable $e) {
+            Log::error('Failed to generate Return of Equipment PDF: ' . $e->getMessage());
+
+            return response()->json([
+                'message' => 'Failed to generate Return of Equipment PDF.',
             ], 500);
         }
     }
